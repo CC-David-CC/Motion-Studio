@@ -12,11 +12,13 @@ These are results from the December 15, 2026 local test runs. They describe the 
 | Artwork | Three workflows at seven sizes. Standalone ad pages opened from disk. The CTA opened a controlled local response. The test observed no unexpected network requests or browser errors. |
 | Exports | Seven interactive ads, seven stills and seven movies in separate ZIPs. The product demo, solar explainer and an additional synthetic project also produced standalone HTML and video. |
 | Browser video | Ten five-second movies per run with a synthetic project. All 1,500 frames passed at 2,048 sampled RGB locations per frame. The maximum frame mean absolute RGB difference was 2.988 on a 0–255 scale. |
-| Cross-machine | The ten individual movies from the same projects matched byte for byte on two Linux hosts running the same Chromium build, including the portable edition. ZIP timestamps can differ. |
+| Cross-machine | The ten individual movies from the same projects matched byte for byte on two Linux hosts running the same Chromium build, including the portable edition. ZIP timestamps can differ. Another export in a different browser configuration had small pixel changes. Its 150 frames passed, with a maximum frame mean RGB difference of 1.880. |
 | WebOS | Fresh registrations, admission checks, signed My Files create/update, relaunch, double-click window reuse, custom images, stale save recovery, account separation and mobile layout. The shared FFmpeg worker loaded only for MP4. No render or upload command ran during encoding. |
 | Catalog rehearsal | The Files bundle reproduced against the sampled published hash before integration. The check preserved 178 other catalog entries, the original 180 profile IDs and 21 preview entries. The proposed editor and tool bring the profile to 182 IDs. Only Motion Studio needs an extra preview slot. |
 | Restricted preview | The upstream gateway accepted 21 previews and rejected 22. The proposed fixture accepted the additional Motion Studio slot. Revocation blocked the protected asset and disabled the open window after refreshing preview state. |
 | WebOS movies | Each of four local runs generated an additional 970 × 250 movie. All 150 frames in each passed against the standalone Cardboard reference. The maximum frame mean RGB difference was 1.956. |
+
+A separate visible Chromium run tested the [manual preview](WEBOS.md#try-my-files-by-hand). It saved to the temporary My Files store, exported the same project twice under distinct filenames and kept those device copies after the desktop closed.
 
 The four WebOS runs covered the template parent, release base, newer overlay parent and overlay with the larger catalog. The catalog rehearsal exercises the actual desktop, Files, Motion Studio, preview gateway and shared engine with temporary accounts. It does not exercise every unrelated application or install the full site.
 

@@ -29,6 +29,8 @@ For development, run `npm run dev` and open [the local editor](http://127.0.0.1:
 4. Use **Save** to keep an editable `.motion.json`. Open the downloaded file from the editor to continue later.
 5. Choose **Export** for a self-contained interactive HTML page, a PNG still or a silent 30 fps H.264 MP4. **All 7 sizes** downloads a ZIP of one format.
 
+For a hands-on test of the signed-in desktop and My Files, see [Try My Files by hand](docs/WEBOS.md#try-my-files-by-hand).
+
 The seven layouts are 970 × 250, 728 × 90, 336 × 280, 300 × 250, 320 × 100, 300 × 600 and 160 × 600. Copy space changes with the aspect ratio. Check the smallest banners before sharing. HTML buttons can navigate to an HTTPS destination on user action. A video records the timeline without clickable controls.
 
 ## Where the work runs

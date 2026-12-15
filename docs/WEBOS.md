@@ -40,6 +40,19 @@ python -B tests/qualify.py .lab/preview --out artifacts/webos
 - Both scripts default to `--profile release`, the tested overlay parent. Use `--profile template` on both for the original template baseline or `--profile base` for the earlier release parent. All three create a development-only `files-preview` viewer.
 - The test creates a loopback gateway, a temporary issuer and a PostgreSQL cluster accessible over a private Unix socket. It creates synthetic accounts, restricts admission to the fixture and removes the temporary identity, session and database state on exit. Test evidence is kept in the selected output folder.
 
+## Try My Files by hand
+
+After building a fixture, use a graphical Linux session with the same Python environment. Install the visible Chromium build once, then use the second command whenever you want to try the desktop.
+
+```sh
+python -m playwright install chromium
+python -B tests/drive.py .lab/preview
+```
+
+The [manual preview](../tests/drive.py) opens Chromium, creates a temporary local account and launches the editor. It blocks nonlocal browser requests. Change the headline, choose **Save**, pick **Documents**, and save the project. Close the editor window inside WebOS. Use **Applications → System Tools → Files** and double-click the project to bring it back.
+
+**Export → Project file** keeps an editable copy on your real computer. Wait for the terminal to print the saved path in `artifacts/exports/studio-…/`. Successive exports with the same name receive a number. The `--downloads` option changes the parent folder. Closing the browser or pressing Ctrl+C in the terminal removes the temporary desktop, account and My Files contents. Only exported files survive. Use test data.
+
 ## Rehearse against the larger catalog
 
 The [public release record](https://ksu.codes/viewer-release.json) contains a base parent and subsequent overlays. The most recent overlay at the time of the check supplied newer Desktop, Files and account sources. The [pin table](VERIFICATION.md#source-revisions) records the exact sample. The code checks both the overlay and the published file hashes.
