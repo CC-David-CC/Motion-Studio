@@ -61,7 +61,10 @@ def lab(build):
         raise RuntimeError("Run the local tests as a non-root user")
     backend = build / "backend"
     profile = json.loads((build / "site/viewer-profile.json").read_bytes())
-    if profile.get("accountCanaries") != ["motion-studio"] or profile.get("offlineCache") is not False:
+    report = build / "review/rehearsal.json"
+    previous = json.loads(report.read_text())["previousPreviews"] if report.exists() else []
+    previews = previous + ["motion-studio"]
+    if profile.get("accountCanaries") != previews or profile.get("offlineCache") is not False:
         raise ValueError("Use the account-gated preview build")
     os.umask(0o077)
     with tempfile.TemporaryDirectory(prefix="motion-lab-", dir="/tmp") as temp:
@@ -69,7 +72,7 @@ def lab(build):
         # Inherited libpq and deployment settings never choose the test database.
         env = {key: value for key, value in os.environ.items() if not key.startswith(("PG", "WEBOS_", "DATABASE_"))}
         env.update(HOME=temp, PYTHONPATH=str(backend / "packages"), PGSERVICEFILE=str(root / "services"),
-                   WEBOS_ACCOUNT_CANARIES="motion-studio", PGCLIENTENCODING="UTF8", PGOPTIONS="-c client_min_messages=warning")
+                   WEBOS_ACCOUNT_CANARIES=",".join(previews), PGCLIENTENCODING="UTF8", PGOPTIONS="-c client_min_messages=warning")
         (root / "services").write_text("".join(
             f"[demo_{role}]\nhost={temp}\nport=5443\ndbname=postgres\nuser=demo_{role}\n"
             for role in ("issuer", "files")))
@@ -93,7 +96,8 @@ def lab(build):
                 try:
                     for _ in range(300):
                         if server.poll() is not None:
-                            raise RuntimeError("Local server stopped during startup")
+                            raise RuntimeError("Temporary WebOS gateway stopped during startup. " +
+                                               (root / "server.log").read_text()[-1400:])
                         if origin in (root / "server.log").read_text():
                             break
                         time.sleep(0.1)

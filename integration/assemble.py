@@ -52,9 +52,7 @@ def edit(file, *pairs):
     file.write_text(data)
 
 
-def desktop(host):
-    folder = host / "platform/desktop"
-    entry = folder / "active-system/app.js"
+def register_launcher(entry):
     category = "{name:'Animation & Video',icon:'image-editor',children:["
     restore = "'mailcraft','account-management','ledger','gpu-text','image-studio'].includes(win.app)) win.ownerSub"
     opened = "'mailcraft','ledger','gpu-text','image-studio'].includes(app))w.ownerSub"
@@ -68,10 +66,15 @@ def desktop(host):
          (restore, "'motion-studio'," + restore),
          (opened, "'motion-studio'," + opened),
          ("const life=[...Object.keys(drakonApps)", "const life=['motion-studio',...Object.keys(drakonApps)"))
+
+
+def desktop(host):
+    folder = host / "platform/desktop"
+    register_launcher(folder / "active-system/app.js")
     commit(folder, "active-system/app.js")
 
 
-def integrate(host, pin):
+def integrate(host, pin, rehearsal):
     lock = host / "component-sources.json"
     data = json.loads(lock.read_text())
     if COMPONENT in data["components"]:
@@ -81,6 +84,12 @@ def integrate(host, pin):
     with (host / ".gitignore").open("a") as ignore:
         ignore.write("\n/apps/motion-studio/\n")
     files = [".gitignore", "component-sources.json", "platform/desktop", "scripts/build_viewer.mjs"]
+    if rehearsal:
+        # The 21 existing previews fill the slot limit. Permit one more only
+        # when Motion Studio is present. All session/admission checks stay intact.
+        path = "scripts/app_previews.py"
+        edit(host / path, ("len(declared) > 21", "len(declared) > 21 + int('motion-studio' in declared)"))
+        files.append(path)
     if (host / "apps/launchers.json").exists():
         catalog = host / "apps/launchers.json"
         data = json.loads(catalog.read_text())
@@ -124,7 +133,7 @@ def components(host):
     return sorted(paths)
 
 
-def assemble(webos, output, profile, offline):
+def assemble(webos, output, profile, offline, snapshot=None):
     pin = git(APP, "rev-parse", "HEAD")
     if not re.fullmatch("[a-f0-9]{64}", pin):
         raise ValueError("Use a SHA-256 Motion Studio clone for the WebOS component lock.")
@@ -136,12 +145,19 @@ def assemble(webos, output, profile, offline):
     pins = json.loads(sp.check_output([sys.executable, "scripts/component_sources.py", "list"], cwd=host))
     for path in components(host):
         clone(webos / path, host / path, pins[path]["commit"])
-    clone(APP, host / COMPONENT, pin)
-    desktop(host)
-    integrate(host, pin)
-    for cwd in (host / COMPONENT, host):
+    def install(cwd):
         sp.run(["npm", "ci", "--ignore-scripts", "--no-audit", "--no-fund", *(["--offline"] if offline else [])],
                cwd=cwd, check=True)
+    install(host)
+    if snapshot:
+        import rehearse
+        rehearse.inspect(snapshot, host, PARENTS[profile], pins)
+        sp.run(["node", "scripts/build_viewer.mjs", "--profile", "files-preview",
+                "--output", output / "baseline"], cwd=host, check=True)
+    clone(APP, host / COMPONENT, pin)
+    desktop(host)
+    integrate(host, pin, bool(snapshot))
+    install(host / COMPONENT)
     sp.run(["node", "scripts/build_viewer.mjs", "--profile", "files-preview",
             "--motion-studio", "preview", "--output", output / "site"], cwd=host, check=True)
     sp.run([sys.executable, "scripts/package_viewer_backend.py", "--pinned-components",
@@ -149,6 +165,8 @@ def assemble(webos, output, profile, offline):
     (output / "source.json").write_text(json.dumps({"profile": profile, "parent": PARENTS[profile],
         "desktop": pins["platform/desktop"]["commit"], "app": pin, "engine": pins["engines/ffmpeg"]["commit"]},
         indent=2) + "\n")
+    if snapshot:
+        rehearse.blend(snapshot, output, register_launcher)
     print("Built local preview from", pin)
 
 
@@ -160,5 +178,8 @@ if __name__ == "__main__":
     parser.add_argument("output", type=Path, help="New private scratch directory")
     parser.add_argument("--profile", choices=PARENTS, default="release")
     parser.add_argument("--offline", action="store_true", help="Use only the local npm cache")
+    parser.add_argument("--snapshot", type=Path, help="Also rehearse the full catalog using a local public snapshot")
     args = parser.parse_args()
-    assemble(args.webos.resolve(strict=True), args.output.absolute(), args.profile, args.offline)
+    if args.snapshot and args.profile != "release":
+        parser.error("A public snapshot requires the matching release overlay")
+    assemble(args.webos.resolve(strict=True), args.output.absolute(), args.profile, args.offline, args.snapshot)
