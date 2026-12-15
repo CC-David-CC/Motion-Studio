@@ -1,12 +1,19 @@
 // Native tools only inspect videos produced by a browser.
-import { readdir, writeFile } from 'node:fs/promises';
+import { readFile, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import assert from 'node:assert/strict';
 import { verifyVideo } from './frames.mjs';
-import { sizes } from '../src/project.mjs';
+import { filename, sizes } from '../src/project.mjs';
 
 const folder=process.argv[2] || 'artifacts/browser';
-const files=(await readdir(folder)).filter(f=>f.endsWith('.mp4')).sort();
+// Check this successful run only. Old downloads from a previous brief must not count.
+const {videos,errors}=JSON.parse(await readFile(path.join(folder,'browser.json'),'utf8'));
+assert.deepEqual(errors,[]);
+const files=videos.flatMap(({name,sizes:list})=>list.map(size=>{
+  assert(sizes.includes(size));
+  return filename({name,size},'mp4');
+})).sort();
+assert.equal(new Set(files).size,files.length,'Use a distinct test project name');
 for (const size of sizes) assert(files.includes('cardboard-studio-'+size+'.mp4'),'Run npm test first. Missing '+size);
 const results=[];
 for (const video of files) {

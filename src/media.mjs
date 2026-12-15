@@ -87,17 +87,21 @@ export async function importImage(file) {
   if (!file || file.size > 10 * 1024 * 1024) throw Error('Choose an image up to 10 MiB.');
   const bytes = new Uint8Array(await file.arrayBuffer());
   const type = checkImage(bytes);
-  const url = URL.createObjectURL(new Blob([bytes], { type: 'image/' + type }));
-  try {
-    const image = await decode(url);
-    const canvas = document.createElement('canvas');
-    const factor = Math.min(1, 1280 / Math.max(image.width, image.height));
-    canvas.width = Math.max(1, Math.round(image.width * factor));
-    canvas.height = Math.max(1, Math.round(image.height * factor));
-    const ctx = canvas.getContext('2d');
-    ctx.imageSmoothingQuality = 'high';
-    ctx.drawImage(image, 0, 0, canvas.width, canvas.height);
-    const asset = { name: file.name.slice(0, 96), src: canvas.toDataURL('image/webp', .88) };
-    return { asset, image: await decodeAsset(asset) };
-  } finally { URL.revokeObjectURL(url); }
+  // The WebOS image policy permits data: images. No object URL or fetch is required.
+  const src = await new Promise((resolve,reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(reader.result);
+    reader.onerror = () => reject(Error('Could not read this image.'));
+    reader.readAsDataURL(new Blob([bytes], {type:'image/' + type}));
+  });
+  const image = await decode(src);
+  const canvas = document.createElement('canvas');
+  const factor = Math.min(1, 1280 / Math.max(image.width, image.height));
+  canvas.width = Math.max(1, Math.round(image.width * factor));
+  canvas.height = Math.max(1, Math.round(image.height * factor));
+  const ctx = canvas.getContext('2d');
+  ctx.imageSmoothingQuality = 'high';
+  ctx.drawImage(image, 0, 0, canvas.width, canvas.height);
+  const asset = { name: file.name.slice(0, 96), src: canvas.toDataURL('image/webp', .88) };
+  return { asset, image: await decodeAsset(asset) };
 }

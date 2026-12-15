@@ -8,10 +8,12 @@ import { dimensions, filename, fps, poseAt } from '../src/project.mjs';
 // Installed only in a Playwright context. Sample pixels before encoding. Production
 // has no test hook and stores no frame samples after the FFmpeg job completes.
 export function capturePixels() {
-  function capture(type) {
-    if (window.capture && !this.isConnected && (type === 'image/png' || type === 'image/jpeg')) {
-      const {width:w, height:h}=this;
-      const data = this.getContext('2d').getImageData(0,0,w,h).data;
+  function observe(prototype) {
+    const original=prototype.getImageData;
+    prototype.getImageData=function(...args) {
+      const image=original.apply(this,args);
+      if (!window.capture || this.canvas.isConnected) return image;
+      const {width:w, height:h, data}=image;
       const values = new Uint8Array(64*32*3);
       let i=0;
       for(let y=0;y<32;y++) for(let x=0;x<64;x++) {
@@ -20,20 +22,11 @@ export function capturePixels() {
       }
       const key=w+'x'+h;
       (window.capture[key]??=[]).push(btoa(String.fromCharCode(...values)));
-    }
-  }
-  const original = HTMLCanvasElement.prototype.toBlob;
-  HTMLCanvasElement.prototype.toBlob = function(callback,type,quality) {
-    capture.call(this,type);
-    return original.call(this,callback,type,quality);
-  };
-  if (typeof OffscreenCanvas === 'function' && OffscreenCanvas.prototype.convertToBlob) {
-    const convert = OffscreenCanvas.prototype.convertToBlob;
-    OffscreenCanvas.prototype.convertToBlob=function(options) {
-      capture.call(this,options?.type);
-      return convert.call(this,options);
+      return image;
     };
   }
+  observe(CanvasRenderingContext2D.prototype);
+  if (typeof OffscreenCanvasRenderingContext2D !== 'undefined') observe(OffscreenCanvasRenderingContext2D.prototype);
 }
 
 export async function writeReference(out, project, samples) {
@@ -54,7 +47,7 @@ export async function writeReference(out, project, samples) {
 const tool = name => process.env[name.toUpperCase()] ||
   (existsSync('artifacts/tools/'+name) ? path.resolve('artifacts/tools/'+name) : name);
 
-export async function verifyVideo(video, reference = video+'.reference.json') {
+export async function verifyVideo(video, reference = video+'.reference.json', { colorNoise = false } = {}) {
   const {spec,expected,samples}=JSON.parse(await readFile(reference,'utf8'));
   const [w,h]=dimensions(spec.size);
   const count=Math.round(spec.duration*fps);
@@ -63,6 +56,8 @@ export async function verifyVideo(video, reference = video+'.reference.json') {
   const [stream]=info.streams;
   assert.equal(stream.codec_name,'h264');
   assert.equal(stream.pix_fmt,'yuv420p');
+  assert.equal(stream.color_range,'tv');
+  for (const field of ['color_space','color_primaries','color_transfer']) assert.equal(stream[field],'bt709');
   assert.equal(stream.width,w);
   assert.equal(stream.height,h);
   assert.equal(stream.r_frame_rate,fps+'/1');
@@ -74,7 +69,7 @@ export async function verifyVideo(video, reference = video+'.reference.json') {
   const status=new Promise((resolve,reject)=>{
     decoder.once('close',resolve);decoder.once('error',reject);
   });
-  let index=-1, frames=0, sum=0, worst=0, rms=0, pixelCount=0;
+  let index=-1, frames=0, sum=0, worst=0, worstLuma=0, rms=0, pixelCount=0;
   let prev=Buffer.alloc(0);
   let referenceFrame;
   try {
@@ -83,9 +78,12 @@ export async function verifyVideo(video, reference = video+'.reference.json') {
       while(buffer.length>=size) {
         if (expected[index+1]===frames) referenceFrame=Buffer.from(samples[++index],'base64');
         assert.equal(referenceFrame.length,64*32*3);
-        let i=0, error=0;
+        let i=0, error=0, luma=0;
         for(let y=0;y<32;y++) for(let x=0;x<64;x++) {
           const at=3*(Math.floor((y+.5)*h/32)*w+Math.floor((x+.5)*w/64));
+          // BT.709 luma is sampled at full resolution, unlike 4:2:0 chroma.
+          luma+=Math.abs(.2126*(buffer[at]-referenceFrame[i])+
+            .7152*(buffer[at+1]-referenceFrame[i+1])+.0722*(buffer[at+2]-referenceFrame[i+2]));
           for(let j=0;j<3;j++){
             const diff=Math.abs(buffer[at+j]-referenceFrame[i++]);
             error+=diff;
@@ -94,7 +92,11 @@ export async function verifyVideo(video, reference = video+'.reference.json') {
         }
         pixelCount+=i;
         const mean=error/i;
-        assert(mean<7,`${path.basename(video)} frame ${frames}: mean RGB error ${mean.toFixed(2)}`);
+        const brightness=luma/(i/3);
+        worstLuma=Math.max(worstLuma,brightness);
+        assert(brightness<7,`${path.basename(video)} frame ${frames}: mean luma error ${brightness.toFixed(2)}`);
+        // Deliberately random color is a separate diagnostic of discarded chroma.
+        if (!colorNoise) assert(mean<7,`${path.basename(video)} frame ${frames}: mean RGB error ${mean.toFixed(2)}`);
         sum+=mean;
         worst=Math.max(worst,mean);
         frames++;
@@ -108,5 +110,5 @@ export async function verifyVideo(video, reference = video+'.reference.json') {
   assert.equal(frames,count);
   assert.equal(index+1,samples.length);
   const psnr=20*Math.log10(255/Math.sqrt(rms/pixelCount));
-  return {video:path.basename(video),size:spec.size,frames,averageRGB:+(sum/count).toFixed(3),worstRGB:+worst.toFixed(3),psnr:+psnr.toFixed(2)};
+  return {video:path.basename(video),size:spec.size,frames,averageRGB:+(sum/count).toFixed(3),worstRGB:+worst.toFixed(3),worstLuma:+worstLuma.toFixed(3),psnr:+psnr.toFixed(2)};
 }

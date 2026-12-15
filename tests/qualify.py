@@ -1,6 +1,7 @@
 """Run a signed-in WebOS exercise with only local fixture accounts and files."""
 
 import argparse
+import base64
 from collections import Counter
 import hashlib
 import json
@@ -125,6 +126,76 @@ def export(page, app, folder, kind):
     return folder / result.suggested_filename
 
 
+def images(page, app, out):
+    # Use the built-in artwork thumbnail so the test needs no photo or fixture file.
+    encoded = app.locator(".thumb canvas").first.evaluate("c => c.toDataURL('image/png').split(',')[1]")
+    app.locator("[data-open-image]").set_input_files({
+        "name": "device.png", "mimeType": "image/png", "buffer": base64.b64decode(encoded)})
+    label = app.locator(".asset-label")
+    expect(label).to_be_visible()
+    expect(label).to_contain_text("device.png")
+    button(app, "Restore template artwork").click()
+    expect(label).to_be_hidden()
+    page.evaluate("""async encoded => {
+        const {files}=await serverFileContext();
+        const bytes=Uint8Array.from(atob(encoded),c=>c.charCodeAt(0));
+        await files.write('Documents/picture.png',bytes,null,{previousRevision:null});
+    }""", encoded)
+    button(app, "Image from My Files").click()
+    button(page, "Open folder Documents").click()
+    button(page, "Choose file picture.png").click()
+    expect(label).to_be_visible()
+    expect(label).to_contain_text("picture.png")
+    button(app, "Save to My Files").click()
+    expect(app).to_have_attribute("aria-busy", "false")
+    embedded = read(page)["doc"]["asset"]
+    assert embedded["name"] == "picture.png" and embedded["src"].startswith("data:image/webp;base64,")
+    button(page, "Close").click()
+    expect(app).to_have_count(0)
+    app = launch(page)
+    open_project(page, app)
+    expect(app.locator(".asset-label")).to_contain_text("picture.png")
+    app.screenshot(path=out / "imported.png")
+    print("PASS  Device and My Files artwork import, restore and reopen under WebOS image policy", flush=True)
+
+
+
+def from_files(page, out):
+    button(page, "Applications").click()
+    page.get_by_role("menuitem", name="System Tools", exact=True).hover()
+    page.get_by_role("menuitem", name="Files", exact=True).click()
+    view = page.locator(".webos-files-browser")
+    view.locator('[title="Documents"]').first.dblclick()
+    selected = view.locator('[title="cardboard-studio.motion.json"]').first
+    selected.dblclick()
+    app = page.locator(".motion-studio")
+    expect(app).to_have_attribute("data-ready", "true", timeout=15000)
+    expect(field(app, "Headline")).to_have_value("Other edit")
+    expect(app.locator("[data-state]")).to_have_text("Saved in My Files")
+    window = page.locator(".window:has(.motion-studio)")
+    expect(window.locator(".caption-text")).to_contain_text("cardboard-studio.motion.json")
+    field(app, "Headline").fill("Still open")
+    # Bring the Files window forward without opening another account session.
+    page.evaluate("""() => {
+      const id=document.querySelector('.window:has(.webos-files)').dataset.window;
+      for (const d of desktopLab.surfaces.values()) {
+        const w=d.windows.find(w=>String(w.id)===id);
+        if (w) { d.activateWindow(w); return; }
+      }
+      throw Error("Files window missing.");
+    }""")
+    selected.dblclick()
+    expect(page.locator('.window.focused .motion-studio')).to_be_visible()
+    expect(app).to_have_count(1)
+    expect(field(app, "Headline")).to_have_value("Still open")
+    button(app, "Save to My Files").click()
+    expect(app).to_have_attribute("aria-busy", "false")
+    assert read(page)["doc"]["headline"] == "Still open"
+    page.screenshot(path=out / "opened-from-files.png")
+    print("PASS  My Files double-click, window reuse and save to original path", flush=True)
+    images(page, app, out)
+
+
 def exercise(browser, origin, db, paths, out):
     errors, assets, external = [], [], []
     denials, network_console = [], []
@@ -247,6 +318,13 @@ def exercise(browser, origin, db, paths, out):
         app = launch(fresh)
         open_project(fresh, app)
         expect(field(app, "Headline")).to_have_value("Other edit")
+        button(fresh, "Close").click()
+        expect(app).to_have_count(0)
+        try:
+            from_files(fresh, out)
+        except Exception:
+            fresh.screenshot(path=out / "files-failure.png")
+            raise
         fresh.close()
         # Each fresh desktop probes its optional panel layout. The two
         # cross-account reads and the stale upload must fail in exactly this way.

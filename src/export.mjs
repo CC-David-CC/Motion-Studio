@@ -1,4 +1,5 @@
 import { dimensions, fps, poseAt, serialize } from './project.mjs';
+import { frameBytes, packFrame } from './pixels.mjs';
 import { draw } from './render.mjs';
 
 export function standalone(p, bundle) {
@@ -25,53 +26,50 @@ export function standalone(p, bundle) {
 export function snapshot(p, plates, asset, pose, movie = false) {
   const frame = document.createElement('canvas');
   draw(frame,p,plates,asset,pose,{movie});
-  return toBlob(frame);
-}
-
-function toBlob(canvas, type = 'image/png') {
-  if (canvas.convertToBlob) return canvas.convertToBlob({type,quality:.97});
-  return new Promise((resolve,reject) => canvas.toBlob(blob => {
-    if (!blob || blob.type !== type) reject(Error('The browser could not draw this frame.'));
+  return new Promise((resolve,reject) => frame.toBlob(blob => {
+    if (!blob || blob.type !== 'image/png') reject(Error('The browser could not draw this frame.'));
     else resolve(blob);
-  }, type, .97));
+  }, 'image/png'));
 }
 
-// Package successive stills into a single image2pipe stream for WebOS's one-input tool.
-// Constant poses reuse an immutable Blob. Never queue multiple encoders.
-const maxInput = 120 * 1024 * 1024;
-async function frameStream(p, plates, image, signal, progress, jpeg = false) {
-  const count = Math.round(p.duration*fps);
-  const [w,h]=dimensions(p.size);
-  const canvas = typeof OffscreenCanvas === 'function' && OffscreenCanvas.prototype.convertToBlob
-    ? new OffscreenCanvas(w,h) : document.createElement('canvas');
-  const frames = [];
-  let previous, blob, total=0;
+// One bounded, transferable buffer for WebOS's single-input FFmpeg tool.
+// Even the largest clip (970×250, 300 frames) fits in 105 MiB. Encoding each
+// still as a file here would depend on the browser's idle-time blob scheduler.
+async function frameStream(p, plates, image, signal, progress) {
+  const count = Math.round(p.duration * fps);
+  const [w,h] = dimensions(p.size);
+  const stride = frameBytes(w,h);
+  const bytes = new Uint8Array(frameBytes(w,h,count));
+  const canvas = typeof OffscreenCanvas === 'function' ? new OffscreenCanvas(w,h) : document.createElement('canvas');
+  canvas.width = w;
+  canvas.height = h;
+  const ctx = canvas.getContext('2d', { alpha:false, willReadFrequently:true });
+  let previous, lastYield = performance.now();
   for (let i=0; i<count; i++) {
     signal.throwIfAborted();
     const pose = poseAt(p,i/fps);
-    if (pose !== previous) {
+    const offset = i*stride;
+    if (pose === previous) bytes.copyWithin(offset,offset-stride,offset);
+    else {
       draw(canvas,p,plates,image,pose,{movie:true});
-      blob = await toBlob(canvas, jpeg ? 'image/jpeg' : 'image/png');
+      packFrame(ctx.getImageData(0,0,w,h).data,w,h,bytes,offset);
       previous = pose;
     }
-    total += blob.size;
-    if (total > maxInput) {
-      if (jpeg) throw Error('Video input exceeds the browser limit. Shorten the animation or use a smaller image.');
-      frames.length = 0;
-      return frameStream(p, plates, image, signal, progress, true);
+    // Return to the event loop during drawing so the user can cancel or move the window.
+    if (!i || i===count-1 || performance.now()-lastYield >= 14) {
+      progress({ phase:'Drawing', done:i+1, count, bytes:offset+stride });
+      await new Promise(resolve => setTimeout(resolve,0));
+      lastYield = performance.now();
     }
-    frames.push(blob);
-    if (i%3===0 || i===count-1) progress({ phase:'Drawing', done:i+1, count, bytes:total });
   }
-  const bytes = new Uint8Array(await new Blob(frames).arrayBuffer());
-  return {bytes, count, codec: jpeg ? 'mjpeg' : 'png'};
+  return {bytes,count};
 }
 
 export async function movie(p, plates, image, createFFmpeg, signal, progress = () => {}) {
   serialize(p);
   signal.throwIfAborted();
   if (typeof createFFmpeg !== 'function') throw Error('This desktop needs the FFmpeg browser tool to export MP4.');
-  const {bytes, count, codec} = await frameStream(p,plates,image,signal,progress);
+  const {bytes, count} = await frameStream(p,plates,image,signal,progress);
   signal.throwIfAborted();
   progress({ phase:'Encoding', done:count, count, bytes:bytes.byteLength });
   const engine = await createFFmpeg();
@@ -81,9 +79,10 @@ export async function movie(p, plates, image, createFFmpeg, signal, progress = (
     signal.throwIfAborted();
     const inputName = 'frames.bin', outputName = 'animation.mp4';
     const output = await engine.run({ input:bytes, inputName, outputName, timeout:240000, args:[
-      '-hide_banner','-loglevel','error','-f','image2pipe','-framerate',String(fps),'-vcodec',codec,
+      '-hide_banner','-loglevel','error','-f','rawvideo','-pixel_format','yuv420p',
+      '-video_size',p.size,'-framerate',String(fps),
       '-i',inputName,'-frames:v',String(count),'-an','-c:v','libx264','-threads','1','-preset','ultrafast',
-      '-crf','14','-vf','scale=out_color_matrix=bt709,format=yuv420p','-colorspace','bt709',
+      '-crf','14','-pix_fmt','yuv420p','-color_range','tv','-colorspace','bt709',
       '-color_primaries','bt709','-color_trc','bt709','-movflags','+faststart',outputName,
     ] });
     signal.throwIfAborted();
