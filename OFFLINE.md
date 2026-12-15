@@ -15,6 +15,19 @@ If you’re reading this on GitHub, download or clone the source first. The stan
 
 Switching templates starts a fresh project. Keep a copy before switching. The editor asks before discarding unsaved edits. There is no background cloud save.
 
+## Create with AI, then work offline
+
+New AI requests need a connection. In the portable edition you can open any previously generated `.motion.json` file. If you have the example kit, try the AI designs in **Examples**.
+
+1. In a signed-in WebOS session with GPU access or the local private launcher, open **Templates → Create with AI**. Choose **Architecture**, **Audio** or **Solar** to see an example. You can replace the text with your own idea.
+2. Pick a size and duration. **Choose for me** selects among three illustrations. An interactive ad uses a house, a product demo uses a speaker and an explainer uses solar panels. You can import another image after opening the draft.
+3. Read the usage notice or WebOS price. Choose **Generate** once. Send only a brief you are comfortable sharing with the service.
+4. Try **Replay** or click the picture. **Edit prompt → Back to preview** returns to your last result for free. **Regenerate** starts another billed request. Check the wording and any claims before sharing.
+5. Choose **Edit animation** to start a new project. If prompted, download a copy of your unsaved work first. Save the result. In WebOS use **Export → Project file** to put a copy on your device.
+6. Disconnect, open **Motion-Studio.html**, choose **Open → Open from device** and select the saved file. Change the text or timing, then choose **Export → MP4 video → Render MP4**. Rendering uses only your computer.
+
+**If the connection drops**, reopen Create with AI in the same WebOS tab and choose **Check request**. This looks up the existing job. Stop waiting can leave a request running. WebOS retains results temporarily, so save the draft promptly. A new Generate click can incur another charge. Check Ledger or local API usage if the result is uncertain.
+
 ## Slow it down or change the motion
 
 - The play button runs the timeline. The curved arrow replays from the start. The loop icon repeats playback. The speed menu changes preview speed only.
