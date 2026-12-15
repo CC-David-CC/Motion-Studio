@@ -2,7 +2,7 @@ import bundle from 'studio:bundle';
 import { clamp, dimensions, maxBytes, newProject, parseProject, safeLink, serialize, workflows } from './project.mjs';
 import { loadMedia, decodeAsset, importImage } from './media.mjs';
 import { artwork } from './art.mjs';
-import { mix } from './render.mjs';
+import { mix } from './colors.mjs';
 import { createStage } from './stage.mjs';
 import { timeline } from './timeline.mjs';
 import { downloads } from './downloads.mjs';

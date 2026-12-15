@@ -66,6 +66,13 @@ await ctx.route('**/*',route=>{
   return route.abort();
 });
 await ctx.addInitScript(capturePixels);
+await ctx.addInitScript(()=>{
+  const paint=CanvasRenderingContext2D.prototype.fillText;
+  CanvasRenderingContext2D.prototype.fillText=function(text,...args){
+    if (this.canvas.closest('[data-sample]')) (window.previewWords??=new Set()).add(text);
+    return paint.call(this,text,...args);
+  };
+});
 const page=await ctx.newPage();
 page.setDefaultTimeout(12000);
 const loc=sel=>page.locator(sel);
@@ -185,6 +192,12 @@ async function exercise(i){
   const saved=await download(()=>click('Save project'));
   const project=parseProject(saved.data);
   assert.equal(project.template,template);
+  if(template==='speaker') {
+    const words=await page.evaluate(()=>Array.from(window.previewWords));
+    const first=project.brand.split(/\s+/)[0].toLowerCase();
+    if (first.length<=7) assert(words.includes(first),'Speaker badge uses the project brand');
+    if (first!=='orbit') assert(!words.includes('orbit'),'No default product badge');
+  }
   assert.equal(project.size,'970x250');
   assert.equal(project.duration,5);
   assert.equal(project.url,'');

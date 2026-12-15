@@ -1,5 +1,6 @@
 import bounds from './art/bounds.json' with { type: 'json' };
-import { clamp } from './project.mjs';
+import { clamp, workflows } from './project.mjs';
+import { mix, foreground } from './colors.mjs';
 
 const tau = Math.PI * 2;
 function polygon(c, fill, points) {
@@ -112,14 +113,20 @@ function cylinder(c, y, h, r, skin, top) {
   oval(c, top, 0, y, r, ry);
 }
 
-function speaker(c, pose, tall, accent) {
+function speaker(c, pose, tall, {accent, brand}) {
+  const copper=accent.toLowerCase()===workflows.speaker.accent;
+  const shadeColor=t=>mix(accent,t<0?'#100e21':'#ffffff',Math.abs(t));
+  const badge=brand.trim().split(/\s+/)[0];
+  const mark=Array.from(badge).length<=7 ? badge.toLowerCase() :
+    brand.trim().split(/\s+/).slice(0,3).map(word=>Array.from(word)[0]).join('').toUpperCase();
   const spread = pose * (tall ? 1.45 : 1);
   const z = 1 - .26 * pose;
   c.translate(0, (tall ? 102 : 68) * pose);
   c.scale(z,z);
   const alloy = shade(c,-142,142,['#84391c','#ffbc85','#ffe3bd','#d37f50','#873616','#faac78']);
   const rubber = shade(c,-145,145,['#362d29','#696059','#4a3d36','#211f1e','#463b35']);
-  const fabric = shade(c,-147,147,['#672619','#cf5334','#fc895d','#ea6741','#c44424','#812a18','#ae462d']);
+  const fabric = shade(c,-147,147,copper?['#672619','#cf5334','#fc895d','#ea6741','#c44424','#812a18','#ae462d']:
+    [-.46,.08,.38,.18,-.04,-.46,-.14].map(shadeColor));
   c.save();
   c.shadowColor = '#5b2a2866';
   c.shadowBlur = 13;
@@ -134,15 +141,15 @@ function speaker(c, pose, tall, accent) {
       const a = Math.PI * (j + (i%2)*.5) / 68;
       const x = 145.7 * Math.cos(a), y = -51 + i*6 + 41*Math.sin(a);
       const rx = 2.2 * Math.sin(a);
-      oval(c,'#ffc8a982',x,y+1,rx,2);
-      oval(c,'#5a1c1599',x,y,rx,2);
+      oval(c,copper?'#ffc8a982':'#ffffff55',x,y+1,rx,2);
+      oval(c,copper?'#5a1c1599':'#160f28a6',x,y,rx,2);
     }
   }
   c.save();
-  c.fillStyle = '#542719';
+  c.fillStyle = copper?'#542719':shadeColor(-.64);
   c.beginPath(); c.roundRect(-31,36,62,32,7); c.fill();
-  c.fillStyle = '#fbc69d'; c.font='bold 15px "Motion Sans"'; c.textAlign='center';
-  c.fillText('orbit',0,57);
+  c.fillStyle = copper?'#fbc69d':'#ffffff'; c.font='bold 15px "Motion Sans"'; c.textAlign='center';
+  c.fillText(mark,0,57,52);
   c.restore();
   cylinder(c, -72, 19, 145, alloy, '#ffbf94');
   oval(c, '#3a241d', 0,-72,128,36);
@@ -153,14 +160,15 @@ function speaker(c, pose, tall, accent) {
   oval(c,alloy,0,-87,35,10);
   c.translate(0,-106*spread);
   cylinder(c,-109,22,147,alloy,'#ffdcba');
-  oval(c,'#be5028',0,-108,139,39);
-  oval(c,shade(c,-138,138,['#ffb688','#f9824a','#ef6023']),0,-108,136,37);
+  oval(c,copper?'#be5028':shadeColor(-.24),0,-108,139,39);
+  oval(c,shade(c,-138,138,copper?['#ffb688','#f9824a','#ef6023']:
+    [.61,.32,.13].map(shadeColor)),0,-108,136,37);
   c.save();
   c.translate(0,-109); c.scale(1,.42);
   stroke(c,'#fff7dc',5,[-68,0],[-42,0]);
   stroke(c,'#fff7dc',5,[42,0],[68,0]); stroke(c,'#fff7dc',5,[55,-13],[55,13]);
   oval(c,accent,0,0,28);
-  polygon(c,'#fff6e6',[[-6,-13],[13,0],[-6,13]]);
+  polygon(c,copper?'#fff6e6':foreground(accent),[[-6,-13],[13,0],[-6,13]]);
   c.restore();
 }
 
@@ -231,7 +239,7 @@ export function artwork(c, project, plates, asset, rect, pose, legend) {
   } else if (project.template === 'speaker') {
     const z = Math.min(w / 344, h / (tall ? 462 : 382));
     c.scale(z,z);
-    speaker(c,pose,tall,project.accent);
+    speaker(c,pose,tall,project);
   } else {
     const z = Math.min(w/520, h/360);
     c.scale(z,z);
