@@ -1,0 +1,47 @@
+// Included by the disposable viewer builder at the point where registerFiles is available.
+let motionStudio;
+if (flags['--motion-studio'] !== undefined) {
+  if (flags['--motion-studio'] !== 'preview') throw Error('Expected account preview.');
+  const component = 'apps/motion-studio', engine = 'engines/ffmpeg';
+  const repo = path.join(root, component), tool = path.join(root, engine);
+  const git = (cwd,...args) => execFileSync('git', ['--no-optional-locks','-C',cwd,...args]);
+  function pinned(key,folder) {
+    const pin = componentCommit(root,key,filesPreview ? ':' : 'HEAD');
+    if (git(folder,'rev-parse','HEAD').toString().trim() !== pin ||
+        git(folder,'status','--porcelain').length) throw Error('Review source checkout for '+key);
+    return pin;
+  }
+  const pin = pinned(component,repo), toolPin = pinned(engine,tool);
+  const source = (folder,key,pin,file) => {
+    const data = git(folder,'show',pin+':'+file);
+    sourceInputs.set(key+'/'+file,hash(data));
+    return data;
+  };
+  const lock = source(repo,component,pin,'package-lock.json');
+  const upstream = JSON.parse(source(tool,engine,toolPin,'package-lock.json')).packages['node_modules/@ffmpeg/core'];
+  const local = JSON.parse(lock).packages['node_modules/@ffmpeg/core'];
+  if (!local.integrity || local.integrity !== upstream.integrity) throw Error('FFmpeg engine version mismatch.');
+  execFileSync(process.execPath,['scripts/build.mjs'],{cwd:repo});
+  const appFiles = await Promise.all(['index.mjs','OFL.txt','fflate-LICENSE.txt'].map(async name =>
+    ({name,bytes:await readFile(path.join(repo,'dist/app',name))})));
+  await registerFiles('motion-studio',appFiles);
+
+  // Reuse the host-owned FFmpeg implementation. Resolve the two package imports to
+  // files in its hashed inventory. A desktop with a registered tool needs only one.
+  if (!apps.some(app=>app.id==='ffmpeg')) {
+    const entry = source(tool,engine,toolPin,'index.mjs');
+    const worker = source(tool,engine,toolPin,'workers/engine.mjs').toString();
+    const imports = "import createCore from '@ffmpeg/core';\nimport wasmURL from '@ffmpeg/core/wasm';";
+    if (!worker.startsWith(imports)) throw Error('Review FFmpeg worker imports.');
+    const resolved = "import createCore from '../ffmpeg-core.js';\nconst wasmURL=new URL('../ffmpeg-core.wasm',import.meta.url).href;";
+    const files = [{name:'index.mjs',bytes:entry},
+      {name:'workers/engine.mjs',bytes:Buffer.from(resolved+worker.slice(imports.length))}];
+    for (const name of ['ffmpeg-core.js','ffmpeg-core.wasm','GPL-2.txt','NOTICE.txt']) {
+      files.push({name,bytes:await readFile(path.join(repo,'dist/ffmpeg',name))});
+    }
+    await registerFiles('ffmpeg',files);
+  }
+  motionStudio = {sourceCommit:pin, lockSHA256:hash(lock), toolCommit:toolPin,
+    editorBundle:apps.find(app=>app.id==='motion-studio').bundleSHA256,
+    toolBundle:apps.find(app=>app.id==='ffmpeg').bundleSHA256};
+}

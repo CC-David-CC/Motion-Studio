@@ -1,0 +1,13 @@
+.lab/
+node_modules/
+dist/
+artifacts/
+.venv/
+__pycache__/
+*.pyc
+.DS_Store
+
+.env
+.env.*
+*.log
+*.motion.json

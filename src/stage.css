@@ -1,0 +1,29 @@
+.motion-stage {
+  display: block;
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  user-select: none;
+  -webkit-user-select: none;
+}
+.motion-stage canvas { display: block; width: 100%; height: 100%; }
+.motion-stage :is(button,a) {
+  appearance: none;
+  position: absolute;
+  display: block;
+  padding: 0;
+  margin: 0;
+  box-sizing: border-box;
+  border: 0;
+  background: transparent;
+  border-radius: min(10px, 1.5cqw);
+  cursor: pointer;
+  transition: background .15s, box-shadow .15s;
+}
+.motion-stage :is(button,a):focus-visible { outline: 3px solid #3559df; outline-offset: -3px; }
+.motion-stage :is(button,a):hover { background: #ffffff19; box-shadow: inset 0 0 0 1px #122c3630; }
+.motion-stage :is(button,a):active { background: #10203016; }
+.motion-stage button[data-scene] { touch-action: none; }
+.motion-stage button[data-scene]:hover { background: none; box-shadow: none; }
+.motion-stage [data-scene][data-move]:hover { outline: 1px dashed #3852f493; outline-offset: -2px; cursor: move; }
+.motion-stage [hidden] { display: none !important; }

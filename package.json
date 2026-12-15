@@ -1,0 +1,30 @@
+{
+  "name": "motion-studio",
+  "version": "0.1.0",
+  "description": "A local-first WebOS editor for interactive ads, product demos and illustrated explainers",
+  "type": "module",
+  "private": true,
+  "engines": {
+    "node": ">=22.19.0"
+  },
+  "scripts": {
+    "build": "node scripts/build.mjs",
+    "dev": "npm run build && node scripts/serve.mjs",
+    "start": "node scripts/serve.mjs",
+    "brief": "node scripts/brief.mjs",
+    "test": "npm run build && npm run test:unit && npm run test:browser",
+    "test:unit": "node --test tests/*.test.mjs",
+    "test:browser": "node tests/browser.mjs",
+    "verify": "node tests/verify.mjs"
+  },
+  "dependencies": {
+    "@ffmpeg/core": "0.12.10",
+    "@fontsource-variable/dm-sans": "5.3.1",
+    "@fontsource/dm-serif-display": "5.3.1",
+    "fflate": "0.8.4"
+  },
+  "devDependencies": {
+    "esbuild": "0.28.2",
+    "playwright": "1.66.0"
+  }
+}
