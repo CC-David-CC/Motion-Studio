@@ -16,11 +16,11 @@ These are results from the December 15, 2026 local test runs. They describe the 
 | WebOS | Fresh registrations, admission checks, signed My Files create/update, relaunch, double-click window reuse, custom images, stale save recovery, account separation and mobile layout. The shared FFmpeg worker loaded only for MP4. No render or upload command ran during encoding. |
 | Catalog rehearsal | The Files bundle reproduced against the sampled published hash before integration. The check preserved 178 other catalog entries, the original 180 profile IDs and 21 preview entries. The proposed editor and tool bring the profile to 182 IDs. Only Motion Studio needs an extra preview slot. |
 | Restricted preview | The upstream gateway accepted 21 previews and rejected 22. The proposed fixture accepted the additional Motion Studio slot. Revocation blocked the protected asset and disabled the open window after refreshing preview state. |
-| WebOS movies | Each of four local runs generated an additional 970 × 250 movie. All 150 frames in each passed against the standalone Cardboard reference. The maximum frame mean RGB difference was 1.956. |
+| WebOS movies | Each local qualification run generated an additional 970 × 250 movie. All 150 frames in each passed against the standalone Cardboard reference. The maximum frame mean RGB difference was 1.956. |
 
 A separate visible Chromium run tested the [manual preview](WEBOS.md#try-my-files-by-hand). It saved to the temporary My Files store, exported the same project twice under distinct filenames and kept those device copies after the desktop closed.
 
-The four WebOS runs covered the template parent, release base, newer overlay parent and overlay with the larger catalog. The catalog rehearsal exercises the actual desktop, Files, Motion Studio, preview gateway and shared engine with temporary accounts. It does not exercise every unrelated application or install the full site.
+The WebOS runs covered the template parent, release base, newer overlay parent and overlay with the larger catalog. The catalog rehearsal exercises the actual desktop, Files, Motion Studio, preview gateway and shared engine with temporary accounts. It does not exercise every unrelated application or install the full site.
 
 ## Run the browser checks
 
@@ -80,11 +80,13 @@ Two synthetic, metered copywriting checks used `https://api.ksu.codes/v1/models`
 | [Application template](https://github.com/CC-David-CC/general-webos-app-templates) | `59b5b4d28dee5ca56870f86995040bb46e2457f351fb8ca9e1abcdb8b2d8c062` |
 | WebOS template parent | `01f69992619c79bcdb42d89ebec3107f9e349808` |
 | WebOS base parent | `c96c53fcc598594715e8d210d7c1cc4779b92377` |
-| [WebOS overlay parent](https://github.com/CC-David-CC/WebOS/tree/c71eaa981ed593c2a6162b0a94c1ed63dce1e1f4) | `c71eaa981ed593c2a6162b0a94c1ed63dce1e1f4` |
+| Earlier routing overlay | `c71eaa981ed593c2a6162b0a94c1ed63dce1e1f4` |
+| [WebOS overlay parent](https://github.com/CC-David-CC/WebOS/tree/adf56bf75254974644a5b395c6b39b79e71b66cb) | `adf56bf75254974644a5b395c6b39b79e71b66cb` |
 | Desktop at overlay | `985049790f6cc1655e8837ba80acecce8a37a5c8` |
 | Files at overlay | `73dd9888577828f702c32d2210287e13c0631adf` |
 | Shared WebOS FFmpeg engine | `f076ef7e2a765721c9e858bf6c737f0d0c5391bb` |
-| Sampled public viewer-release.json SHA-256 | `dbfe6eacb8c07ad9c49bdff61d3728c7490a93e365c14187df8fcdc147c211e0` |
+| Public viewer-release.json SHA-256 | `64bb5a7f2ef53be788a69df6a870dcdda523a44d7115af1ec38c748a9e43d571` |
+| Earlier routing snapshot SHA-256 | `dbfe6eacb8c07ad9c49bdff61d3728c7490a93e365c14187df8fcdc147c211e0` |
 | FFmpeg WebAssembly core SHA-256 | `9f57947a5bd530d8f00c5b3f2cb2a3492faa7e5d823315342d6a8656d0a6b7b7` |
 
 The tests used Node 24.22.3, npm 11.19.1, Playwright 1.66.0, Chromium 160.0.8195.19 and native FFmpeg/FFprobe 7.0.2 or 8.0.1. WebOS used Python 3.12.15, Playwright 1.56.0, Chromium 141.0.7390.37 and PostgreSQL 18.3. The current fixture applied 18 Accounts, 12 Ledger and 62 Files migrations in a new cluster. The browser core is `@ffmpeg/core` 0.12.10 with the [upstream build recipe](https://github.com/ffmpegwasm/ffmpeg.wasm/tree/71aa99d37c02a7b4c435275ca9ef50e612f6efa1).

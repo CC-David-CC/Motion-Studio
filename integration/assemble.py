@@ -14,7 +14,8 @@ import sys
 
 APP = Path(__file__).resolve().parents[1]
 PARENTS = {
-    "release": "c71eaa981ed593c2a6162b0a94c1ed63dce1e1f4",
+    "release": "adf56bf75254974644a5b395c6b39b79e71b66cb",
+    "routing": "c71eaa981ed593c2a6162b0a94c1ed63dce1e1f4",
     "base": "c96c53fcc598594715e8d210d7c1cc4779b92377",
     "template": "01f69992619c79bcdb42d89ebec3107f9e349808",
 }
@@ -31,6 +32,11 @@ def clone(source, destination, pin):
     if not (source / ".git").exists():
         raise ValueError(f"Initialize the component at {source} first")
     git(source, "clone", "--quiet", "--shared", "--no-checkout", str(source), str(destination))
+    # A shallow cache can contain a second pinned fetch outside its branch tips.
+    # Git may omit that object during clone. Read it directly from the same local cache.
+    if sp.run(["git", "--no-optional-locks", "-C", destination, "cat-file", "-e", pin + "^{commit}"],
+              capture_output=True).returncode:
+        git(destination, "fetch", "--quiet", "--no-tags", "--depth=1", str(source), pin)
     git(destination, "checkout", "--quiet", "--detach", pin)
     git(destination, "remote", "remove", "origin")
     if git(destination, "rev-parse", "HEAD") != pin:
@@ -180,6 +186,6 @@ if __name__ == "__main__":
     parser.add_argument("--offline", action="store_true", help="Use only the local npm cache")
     parser.add_argument("--snapshot", type=Path, help="Also rehearse the full catalog using a local public snapshot")
     args = parser.parse_args()
-    if args.snapshot and args.profile != "release":
+    if args.snapshot and args.profile not in ("release", "routing"):
         parser.error("A public snapshot requires the matching release overlay")
     assemble(args.webos.resolve(strict=True), args.output.absolute(), args.profile, args.offline, args.snapshot)

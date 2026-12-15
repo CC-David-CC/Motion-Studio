@@ -37,7 +37,7 @@ python -B tests/qualify.py .lab/preview --out artifacts/webos
 - Choose new source and build directories for each preparation or assembly. The scripts refuse to replace an existing directory. Preparation reads the pinned upstream WebOS parent and fetches the selected workspaces, gateway and tool inputs from their GitHub repositories.
 - If an initialized checkout already contains the pinned objects, pass it directly in place of `.lab/sources`. Alternatively use `--cache /path/to/WebOS` with the preparation script. Shared clones depend on their original object stores.
 - With the Git objects and npm cache available, `--offline` on preparation restricts it to the supplied caches. On assembly it restricts npm to its cache. Install Python, the pinned dependencies and both Playwright browser versions before disconnecting.
-- Both scripts default to `--profile release`, the tested overlay parent. Use `--profile template` on both for the original template baseline or `--profile base` for the earlier release parent. All three create a development-only `files-preview` viewer.
+- Both scripts default to `--profile release`, the tested overlay parent. Use `--profile template` on both for the original template baseline or `--profile base` for the earlier release parent. Use `--profile routing` to reproduce the previous routing overlay in the pin table. Each creates a development-only `files-preview` viewer.
 - The test creates a loopback gateway, a temporary issuer and a PostgreSQL cluster accessible over a private Unix socket. It creates synthetic accounts, restricts admission to the fixture and removes the temporary identity, session and database state on exit. Test evidence is kept in the selected output folder.
 
 ## Try My Files by hand
@@ -55,7 +55,7 @@ The [manual preview](../tests/drive.py) opens Chromium, creates a temporary loca
 
 ## Rehearse against the larger catalog
 
-The [public release record](https://ksu.codes/viewer-release.json) contains a base parent and subsequent overlays. The most recent overlay at the time of the check supplied newer Desktop, Files and account sources. The [pin table](VERIFICATION.md#source-revisions) records the exact sample. The code checks both the overlay and the published file hashes.
+The [public release record](https://ksu.codes/viewer-release.json) contains a base parent and subsequent overlays. The tested overlays included newer Desktop, Files and account sources, followed by a change to two drawing applications. The [pin table](VERIFICATION.md#source-revisions) records the exact sample. The code checks both the overlay and the published file hashes.
 
 ```sh
 python -B integration/snapshot.py .lab/metadata
