@@ -454,6 +454,13 @@ async function checkVideos() {
 
 async function checkResponsive(){
   await selectTemplate('cardboard');
+  const before=requests.length;
+  await cmd('ai').click();
+  await page.locator('[data-unavailable]').waitFor();
+  assert(await page.locator('[data-generate]').isHidden());
+  await page.keyboard.press('Escape');
+  assert.equal(requests.length,before);
+  stamp('manual editor explains offline AI without sending a request');
   for(const [width,height] of [[1280,720],[920,570],[768,520],[390,844],[320,380]]) {
     await page.setViewportSize({width,height});
     await page.waitForTimeout(120);

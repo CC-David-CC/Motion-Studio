@@ -13,11 +13,12 @@
     "dev:ai": "npm run build && node scripts/serve.mjs --ai",
     "start": "node scripts/serve.mjs",
     "brief": "node scripts/brief.mjs",
-    "test": "npm run build && npm run test:unit && npm run test:accessibility && npm run test:browser",
+    "test": "npm run build && npm run test:unit && npm run test:accessibility && npm run test:browser && npm run test:ai",
     "test:accessibility": "node tests/accessibility.mjs",
     "test:portable": "npm run offline && node tests/browser.mjs --portable",
     "test:stress": "npm run offline && node tests/stress.mjs",
     "test:unit": "node --test tests/*.test.mjs",
+    "test:ai": "node tests/create.mjs",
     "test:browser": "node tests/browser.mjs",
     "offline": "npm run build && node scripts/portable.mjs",
     "verify": "node tests/verify.mjs"

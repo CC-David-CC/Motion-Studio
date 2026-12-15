@@ -71,7 +71,7 @@ export function aiDialog(root,host,plates,{signal,check,notify,dirty,keep,accept
   const back=find('back'), brief=find('brief'), sample=find('sample'), model=find('model');
   const hosted=!!host.storage;
   const capable=hosted ? !!host.compute : !!host.localDesign;
-  let controller, working=false, allowed=false, resume=false, draft, player, protecting=false;
+  let controller, guard, working=false, allowed=false, resume=false, draft, player, protecting=false;
   const input=()=>({template:genre.value,size:size.value,duration:+seconds.value});
   function feedback(label='',error=false) {
     message.classList.toggle('bad',error);
@@ -117,6 +117,7 @@ export function aiDialog(root,host,plates,{signal,check,notify,dirty,keep,accept
     dialog.scrollTop=0;
   }
   function stop() {
+    guard?.disconnect();
     controller?.abort();
     clearPreview();
     working=false;
@@ -181,14 +182,22 @@ export function aiDialog(root,host,plates,{signal,check,notify,dirty,keep,accept
           id=client.pending();
           if (!id) throw Error('No pending request.');
           // The stored dimensions also survive a reload within this WebOS tab.
-          settings=JSON.parse(sessionStorage.getItem(optionKey(id))) || input();
+          try { settings=checkOptions(JSON.parse(sessionStorage.getItem(optionKey(id)))); }
+          catch { settings=input(); }
+          genre.value=settings.template;
+          size.value=settings.size;
+          seconds.value=String(settings.duration);
           job=await client.resume(progress);
         } else {
           settings=input();
           const prompt=designPrompt({...settings,brief:idea.value});
+          if (client.pending()) throw Error('Another request is pending.');
           const submission=client.submit({prompt},progress);
           id=client.pending();
-          if (id) sessionStorage.setItem(optionKey(id),JSON.stringify(settings));
+          if (id) {
+            try { sessionStorage.setItem(optionKey(id),JSON.stringify(settings)); }
+            catch { /* A storage quota cannot cancel an already submitted job. */ }
+          }
           job=await submission;
         }
         run.throwIfAborted();
@@ -256,12 +265,25 @@ export function aiDialog(root,host,plates,{signal,check,notify,dirty,keep,accept
     close();
     accept(p);
   };
+  dialog.addEventListener('click',event=>{
+    if (event.target.closest('[data-cmd=close]')) {
+      event.stopPropagation();
+      close();
+    }
+  });
   dialog.oncancel=e=>{e.preventDefault();close();};
-  dialog.onclose=()=>{if(!dialog.open) stop();};
+  // A modal dialog escapes ancestor inertness. Dismiss it immediately if
+  // WebOS revokes this window's preview admission.
+  guard=new MutationObserver(entries=>{
+    if (entries.some(entry=>entry.target.inert)) close();
+  });
   signal.addEventListener('abort',stop,{once:true});
   return {
     get pending(){ return working; },
     open(p) {
+      const win=root.getRootNode().host.closest('.window');
+      if (win?.inert) return;
+      if (win) guard.observe(win,{attributes:true,attributeFilter:['inert']});
       controller=new AbortController();
       allowed=resume=false;
       size.value=p.size;
