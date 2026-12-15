@@ -1,4 +1,5 @@
 import { limits, sizes, workflows } from './project.mjs';
+import { aiMarkup } from './ai-dialog.mjs';
 import { icon, logo } from './icons.mjs';
 
 const sizeName = s => s.replace('x',' × ');
@@ -43,6 +44,7 @@ export function markup(webos) {
     </header>
     <aside class="library">
       <div class="panel-title"><h2>Templates</h2>${button('hide','close','Close templates','compact close-panel')}</div>
+      ${button('ai','spark','Create with AI','create-ai','Create with AI')}
       <div class="templates">
         ${Object.entries(workflows).map(([key,v]) => `<button class="template" data-template="${key}">
           <div class="thumb"><canvas aria-hidden="true"></canvas><i>${icon('check',13)}</i></div>
@@ -165,6 +167,7 @@ export function markup(webos) {
     <div role="status" aria-live="polite" class="toast" hidden></div>
     <input type="file" data-open-project accept=".motion.json,.json,application/json" hidden>
     <input type="file" data-open-image accept="image/png,image/jpeg,image/webp" hidden>
+    ${aiMarkup()}
     <dialog data-preview aria-label="Preview">
       <div class="dialog-bar"><h2>Preview</h2>${button('close','close','Close preview')}</div>
       <div class="preview-mat"><div data-player></div></div>
@@ -174,6 +177,7 @@ export function markup(webos) {
       <div class="dialog-bar"><h2>Offline guide</h2>${button('close','close','Close guide')}</div>
       <ol>
         <li><b>Start with a template.</b> Edit the text and colors. Drag the artwork to position it, or use its arrow keys. Import a PNG, JPEG or WebP to replace it.</li>
+        <li><b>Create with AI.</b> With WebOS compute or the private AI launcher, describe an idea under Templates. Review the price or usage notice, generate a draft, then choose Edit animation. Saved drafts work offline.</li>
         <li><b>Try the animation.</b> Click the picture, press Space to play or pause, or drag the timeline. Select a diamond to edit a keyframe in Motion.</li>
         <li><b>Keep your work.</b> ${webos?'Save uses your signed-in My Files account. For an offline copy, choose Open → Download project.':'Save downloads a .motion.json file. Open it later from your device.'} A project includes its imported picture.</li>
         <li><b>Export on this device.</b> HTML runs by itself and responds to clicks. MP4 uses the browser’s FFmpeg and plays a silent animation. Export all sizes to get a ZIP.</li>

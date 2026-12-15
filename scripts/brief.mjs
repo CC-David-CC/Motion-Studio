@@ -5,7 +5,8 @@ import { randomUUID } from 'node:crypto';
 import { pathToFileURL } from 'node:url';
 import { newProject, serialize, validate } from '../src/project.mjs';
 
-export const models = ['qwen4-llm-49-gpu', 'qwen4-llm-60-gpu'];
+import { models } from '../src/creative.mjs';
+export { models };
 const base = 'https://api.ksu.codes/v1/';
 const fields = ['brand', 'headline', 'highlight', 'caption', 'action'];
 const instruction = 'Write one concise architecture ad in English. Output exactly one JSON object. Use only these string fields: brand (1–18 chars), headline (first part only, 1–14 chars), highlight (a NEW word to finish the headline, e.g. "home."), caption (1–40 chars), action (1–14 chars). No markdown. The two parts concatenate with one space. Example: headline "Build a", highlight "home.". Do not repeat the final word. The button separates a miniature building into floors.';
@@ -24,14 +25,25 @@ export function fromCopy(content) {
 }
 
 export async function requestBrief(key, model, brief, send = fetch) {
+  if (typeof brief!=='string' || !brief.trim() || brief.length > 500) throw Error('Give a short brief of 1–500 characters.');
+  const {text,counts}=await complete(key,model,instruction,brief,150,send);
+  return {project:fromCopy(text), model, counts};
+}
+
+export function requestDesign(key,model,prompt,send=fetch,id=randomUUID(),signal) {
+  if (typeof prompt!=='string' || !prompt.trim() || prompt.length>3000) throw Error('Check the design prompt.');
+  return complete(key,model,'Create a Motion Studio design. Return only JSON.',prompt,300,send,id,signal);
+}
+
+async function complete(key,model,system,brief,max_tokens,send,id=randomUUID(),signal) {
   if (!models.includes(model)) throw Error('Choose llm-49 or llm-60 GPU.');
   if (!key || /\s/.test(key)) throw Error('Set WEBOS_API_KEY or use --key-stdin.');
-  if (!brief?.trim() || brief.length > 500) throw Error('Give a short brief of 1–500 characters.');
+  const timeout=AbortSignal.timeout(90_000);
   async function api(path, body) {
     const headers = { Authorization: 'Bearer ' + key };
-    if (body) Object.assign(headers, { 'Content-Type': 'application/json', 'Idempotency-Key': randomUUID() });
+    if (body) Object.assign(headers, { 'Content-Type': 'application/json', 'Idempotency-Key': id });
     const result = await send(base + path, {
-      headers, redirect: 'error', signal: AbortSignal.timeout(90_000),
+      headers, redirect: 'error', signal: signal ? AbortSignal.any([signal,timeout]) : timeout,
       ...(body && { method: 'POST', body: JSON.stringify(body) }),
     });
     if (!result.ok) throw Error(`KSU ${path} returned HTTP ${result.status}.`);
@@ -40,15 +52,16 @@ export async function requestBrief(key, model, brief, send = fetch) {
   const list = await api('models');
   if (!list.data?.some(m => m.id === model)) throw Error('Selected model is unavailable.');
   const response = await api('chat/completions', {
-    model, messages: [{ role: 'system', content: instruction }, { role: 'user', content: brief }],
-    max_tokens: 150, stream: false, reasoning_effort: 'off', temperature: 0.3,
+    model, messages: [{ role: 'system', content: system }, { role: 'user', content: brief }],
+    max_tokens, stream: false, reasoning_effort: 'off', temperature: 0.3,
   });
-  const project = fromCopy(response.choices?.[0]?.message?.content);
+  const text=response.choices?.[0]?.message?.content;
+  if (typeof text!=='string' || text.length>4096 || text.includes(key)) throw Error('Model returned invalid content.');
   const counts = {};
   for (const name of ['prompt_tokens', 'completion_tokens', 'total_tokens']) {
     if (Number.isSafeInteger(response.usage?.[name])) counts[name] = response.usage[name];
   }
-  return { project, model, counts };
+  return { text, model, counts };
 }
 
 async function main() {

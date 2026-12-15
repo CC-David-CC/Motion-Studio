@@ -1,5 +1,6 @@
 // A shared 24-unit stroke grid for the editor.
 const paths = {
+  spark: 'M10 3c1.4 7 2 8 8 9-6 1-6.6 2-8 9-1.4-7-2-8-8-9 6-1 6.6-2 8-9Zm9-1v6m-3-3h6m-2 11v4m-2-2h4',
   undo: 'M9 5 3 11l6 6M3 11h11a7 7 0 0 1 7 7',
   redo: 'M15 5l6 6-6 6m6-6H10a7 7 0 0 0-7 7',
   open: 'M3 17V6a2 2 0 0 1 2-2h5l2 3h7a2 2 0 0 1 2 2v1M3 19l2-8h17l-2 8a1 1 0 0 1-1 1H4Z',

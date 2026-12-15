@@ -43,7 +43,27 @@ function createFFmpeg() {
   };
 }
 
-const app = mount({ tools:{createFFmpeg} });
+// Local invitation for this server run only. The provider credential stays in Node.
+function localDesign() {
+  if (location.hostname!=='127.0.0.1' || location.protocol!=='http:') return;
+  const invite=/^#studio=([a-f0-9]{64})$/.exec(location.hash);
+  let ticket=invite?.[1];
+  if (ticket) history.replaceState(null,'',location.pathname);
+  try {
+    if (ticket) sessionStorage.setItem('motion-local',ticket);
+    else ticket=sessionStorage.getItem('motion-local');
+  } catch { /* The open tab still works if browser storage is off. */ }
+  if (!ticket) return;
+  return async (input,signal)=>{
+    const r=await fetch('/api/design',{method:'POST',credentials:'omit',redirect:'error',signal,
+      headers:{'Content-Type':'application/json','X-Motion-Session':ticket},
+      body:JSON.stringify({...input,id:crypto.randomUUID()})});
+    if (!r.ok) throw Object.assign(Error('Generation failed.'),{status:r.status});
+    return r.json();
+  };
+}
+
+const app = mount({ tools:{createFFmpeg}, localDesign:localDesign() });
 document.body.append(app.element);
 window.addEventListener('beforeunload',e => {
   const state = app.lifecycle.snapshot();

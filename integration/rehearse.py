@@ -74,7 +74,11 @@ def blend(folder, output, launcher):
     built = catalog(load(site, CATALOG))
     require(built["files"]["files"]["index.css"] == original["files"]["files"]["index.css"],
             "Unexpected Files style changes")
-    for name in ("bootstrap.js", "desktop-apps.js", "style.css", "reference.js", "terminal.js",
+    compute = ["desktop-apps.js", "assets/desktop/compute-client.mjs"]
+    for name in compute:
+        verify(entries, name, (output / "baseline" / name).read_bytes())
+        require((site / name).read_bytes() != (output / "baseline" / name).read_bytes(), "Missing AI integration")
+    for name in ("bootstrap.js", "style.css", "reference.js", "terminal.js",
                  "assets/desktop/apps.mjs", "assets/desktop/app-inventory-limits.mjs",
                  "assets/desktop/account-services.mjs", "assets/desktop/app-instance.mjs"):
         verify(entries, name, (site / name).read_bytes())
@@ -100,10 +104,11 @@ def blend(folder, output, launcher):
     review = output / "review"
     review.mkdir()
     host = output / "host"
-    for name, repo in [("webos", host), ("desktop", host / "platform/desktop")]:
+    for name, repo in [("webos", host), ("desktop", host / "platform/desktop"),
+                       ("runtime", host / "platform/runtime")]:
         patch = sp.check_output(["git", "--no-optional-locks", "-C", repo, "diff", "--no-ext-diff", "HEAD^", "HEAD"])
         (review / (name + ".patch")).write_bytes(patch)
-    paths = ["app.js", PROFILE, CATALOG]
+    paths = ["app.js", PROFILE, CATALOG, *compute]
     for name in CHANGES:
         app = current[name]
         prefix = "assets/desktop/apps/" + name + "/" + app["bundleSHA256"] + "/"
@@ -118,7 +123,7 @@ def blend(folder, output, launcher):
         "purpose": "Local release rehearsal. Partial asset inventory. Never publish this directory.",
         "source": load(output, "source.json"),
         "baseReleaseSHA256": sha((folder / RELEASE).read_bytes()),
-        "baseFileHashes": {name: entries[name]["sha256"] for name in FIXED},
+        "baseFileHashes": {name: entries[name]["sha256"] for name in (*FIXED, *compute)},
         "profileEntriesBefore": len(previous["apps"]),
         "profileEntriesAfter": len(profile["apps"]),
         "unchangedCatalogEntries": len(original)-1,

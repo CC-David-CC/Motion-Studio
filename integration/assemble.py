@@ -77,7 +77,20 @@ def register_launcher(entry):
 def desktop(host):
     folder = host / "platform/desktop"
     register_launcher(folder / "active-system/app.js")
-    commit(folder, "active-system/app.js")
+    edit(folder / "active-system/desktop-apps.js",
+         ("id==='gpu-text'||id==='image-studio'?{compute:async(kind,signal)=>{",
+          "id==='gpu-text'||id==='image-studio'||id==='motion-studio'?{compute:async(kind,signal)=>{\n"
+          "    if(id==='motion-studio'&&kind!=='llm')throw Error('Motion Studio uses text generation only.');"),
+         ("accountFileContext:serverFileContext},kind,signal);",
+          "accountFileContext:serverFileContext},kind,signal,id==='motion-studio'?':motion-studio':'');"))
+    commit(folder, "active-system/app.js", "active-system/desktop-apps.js")
+    # Preserve the original pending-job keys for GPU Text and Image Studio.
+    runtime = host / "platform/runtime"
+    client = "active-system/assets/desktop/compute-client.mjs"
+    edit(runtime / client,
+         ("createComputeClient(storage, kind, signal)", "createComputeClient(storage, kind, signal, scope='')"),
+         ("+ owner + ':' + kind;", "+ owner + ':' + kind + scope;"))
+    commit(runtime, client)
 
 
 def integrate(host, pin, rehearsal):
@@ -89,7 +102,7 @@ def integrate(host, pin, rehearsal):
     lock.write_text(json.dumps(data, indent=2) + "\n")
     with (host / ".gitignore").open("a") as ignore:
         ignore.write("\n/apps/motion-studio/\n")
-    files = [".gitignore", "component-sources.json", "platform/desktop", "scripts/build_viewer.mjs"]
+    files = [".gitignore", "component-sources.json", "platform/desktop", "platform/runtime", "scripts/build_viewer.mjs"]
     if rehearsal:
         # The 21 existing previews fill the slot limit. Permit one more only
         # when Motion Studio is present. All session/admission checks stay intact.

@@ -7,6 +7,7 @@ import { createStage } from './stage.mjs';
 import { timeline } from './timeline.mjs';
 import { downloads } from './downloads.mjs';
 import { workspace, WorkspaceError } from './files.mjs';
+import { aiDialog } from './ai-dialog.mjs';
 import { markup } from './view.mjs';
 
 export function mount(host) {
@@ -35,12 +36,12 @@ export function mount(host) {
   const upload=find('[data-open-image]'), load=find('[data-open-project]');
   const subscriptions=new Set();
   let state={p:newProject(),image:null}, saved=state, binding=null, savedName='New project';
-  let plates, stage, tracks, player, zoom=null, timer, observer;
+  let ai, plates, stage, tracks, player, zoom=null, timer, observer;
   let revision=0, busy=true, paused=false, typing='', sourceDirty=false;
   const past=[], future=[];
   const exporter=downloads(root,host,bundle,signal,notify,check);
   const dirty=()=>saved!==state || sourceDirty;
-  const pending=()=>busy || exporter.pending;
+  const pending=()=>busy || exporter.pending || !!ai?.pending;
   const snapshot=()=>({revision,dirty:dirty(),pending:pending()});
   function check() { signal.throwIfAborted(); files?.check(); }
   function notify() {
@@ -175,12 +176,12 @@ export function mount(host) {
     zoom=null;
     sync();
   }
-  function replace(project,image,file=null,origin='New project') {
+  function replace(project,image,file=null,origin='New project',unsaved=false) {
     check();
     state={p:project,image};
     binding=file;
     files?.bind(file);
-    saved=state;
+    saved=unsaved?null:state;
     savedName=origin;
     sourceDirty=false;
     sourceError.textContent='';
@@ -365,6 +366,23 @@ export function mount(host) {
         exporter.save(state.p);
         toast('Downloaded a project copy.');
       } catch(error){report(error);}
+    });
+    ai=aiDialog(root,host,plates,{signal,check,notify,dirty,
+      keep:()=>exporter.save(state.p),
+      accept:project=>{
+        check();
+        replace(project,null,null,'New project',true);
+        toast('New animation ready. Save to keep a copy.');
+        cmd('play').focus();
+      },
+    });
+    on('ai',()=>{
+      try {
+        verifySource();
+        check();
+        stage.pause();
+        ai.open(state.p);
+      } catch(error) { report(error); }
     });
     on('preview',showPreview);
     preview.onclose=()=>{player?.dispose();player=null;};

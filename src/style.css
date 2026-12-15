@@ -271,3 +271,39 @@ progress { accent-color:var(--active); width:100%; height:8px; border:0 }
   .canvas-tools { height:38px }
 }
 @media (prefers-reduced-motion:reduce) { *, *::before, *::after { transition:none !important } }
+
+.create-ai { flex:none; margin:0 16px 17px; background:#f1f0ff; color:#4437ce; border:1px solid #dcd8ff; min-height:40px }
+.create-ai:hover:not(:disabled) { color:#382cbe; background:#e3e0ff; border-color:#bbb4ff }
+dialog[data-ai] { width:min(536px,calc(100vw - 24px)); padding:22px 24px }
+[data-ai] h2 { display:flex; align-items:center; gap:10px }
+[data-ai] h2 svg { color:var(--active) }
+[data-ai] fieldset { margin:0; padding:0; border:none; min-width:0 }
+[data-ai] label { font-weight:650; display:grid; gap:6px; min-width:0 }
+[data-ai] textarea, [data-ai] select { background:#fafafd; color:var(--ink); border:1px solid #dcdce6; width:100%; padding:9px; border-radius:8px; font-weight:490 }
+[data-ai] textarea { min-height:86px; resize:vertical; font-size:14px; line-height:1.45 }
+[data-ai] textarea::placeholder { color:#717382 }
+[data-ai] p:empty { display:none }
+[data-ai] p { margin:12px 0; overflow-wrap:anywhere }
+[data-ai] .ideas { display:flex; flex-wrap:wrap; align-items:center; gap:5px; margin:9px 0 18px }
+.ideas small { margin-right:4px }
+.ideas button { color:#473dd2; background:#f2f1ff; min-height:29px; font-size:12px; border-radius:16px }
+.ai-choices { display:grid; grid-template-columns:1fr 1fr; gap:12px 16px }
+[data-ai] [data-notice] { background:var(--soft); border-radius:8px; padding:11px 13px; color:#444656; font-weight:570 }
+[data-ai] [data-feedback] { color:#4237bd; font-size:13px; font-weight:600 }
+[data-ai] [data-feedback].bad { color:var(--error) }
+[data-ai] .dialog-actions { flex-wrap:wrap; gap:7px }
+[data-ai] [data-running] { padding-block:16px }
+[data-ai] .preview-help { margin:8px 0 }
+[data-ai] [data-usage] { margin-top:0 }
+.ai-mat { display:grid; justify-items:center; padding:14px; background:var(--wash); border-radius:10px }
+[data-sample] { box-shadow:0 3px 14px #2020301f }
+@media (max-width:510px) {
+  dialog[data-ai] { padding:15px }
+  [data-ai] .ideas small { width:100% }
+  [data-ai] .ai-choices { gap:10px }
+  [data-ai] select { padding:7px 4px; font-size:12px }
+  [data-ai] .dialog-actions button { min-height:40px; padding-inline:10px }
+}
+@media (max-width:360px) {
+  [data-ai] .ai-choices { grid-template-columns:1fr }
+}
