@@ -1,5 +1,5 @@
 import { chromium } from 'playwright';
-import { mkdir, readFile, writeFile } from 'node:fs/promises';
+import { mkdir, readFile, writeFile, rm } from 'node:fs/promises';
 import { execFileSync } from 'node:child_process';
 import { pathToFileURL } from 'node:url';
 import { extname, join, resolve } from 'node:path';
@@ -14,6 +14,7 @@ const disk=portable || process.argv.includes('--disk');
 const offlineApp=pathToFileURL(resolve('artifacts/offline/Motion-Studio.html')).href;
 const out=resolve(process.env.MOTION_OUTPUT || 'artifacts/browser');
 await mkdir(out,{recursive:true});
+for(const name of ['browser.json','verified.json','failure.png']) await rm(join(out,name),{force:true});
 const {server,url}=disk?{url:'http://127.0.0.1:4174/'}:await serve();
 const types={'.mjs':'text/javascript','.js':'text/javascript','.html':'text/html','.wasm':'application/wasm'};
 const allow = new Set(['index.html','demo.mjs','app/index.mjs','ffmpeg/worker.mjs','ffmpeg/ffmpeg-core.js','ffmpeg/ffmpeg-core.wasm']);
@@ -351,6 +352,13 @@ async function checkPage(file,project,click=false) {
 
 async function checkHTML() {
   const project=newProject();
+  await exportFile('png',project,true);
+  for(const size of sizes) {
+    const image=await readFile(join(out,filename({...project,size},'png')));
+    assert.equal(image.toString('ascii',1,4),'PNG');
+    assert.deepEqual([image.readUInt32BE(16),image.readUInt32BE(20)],dimensions(size));
+  }
+  stamp('seven PNG stills in one ZIP at their exact pixel dimensions');
   await exportFile('html',project,true);
   for(const size of sizes) {
     const p={...project,size};

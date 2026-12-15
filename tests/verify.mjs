@@ -23,3 +23,11 @@ for (const video of files) {
 }
 await writeFile(path.join(folder,'verified.json'),JSON.stringify(results,null,2)+'\n');
 console.log('Verified',results.reduce((s,r)=>s+r.frames,0),'decoded frames at 2,048 points per frame.');
+// A WebOS export can be checked against the standalone reference for the same
+// scene. Different browser releases may rasterize glyphs a little differently.
+for (const directory of process.argv.slice(3)) {
+  const name='cardboard-studio-970x250.mp4';
+  const item=await verifyVideo(path.join(directory,name),path.join(folder,name+'.reference.json'));
+  console.log('PASS WebOS',directory,item.frames,'frames, worst frame mean RGB error',item.worstRGB);
+  await writeFile(path.join(directory,'verified.json'),JSON.stringify([item],null,2)+'\n');
+}

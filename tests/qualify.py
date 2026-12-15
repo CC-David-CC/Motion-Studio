@@ -11,6 +11,7 @@ from urllib.parse import urlsplit
 
 from playwright.sync_api import expect, sync_playwright
 from lab import lab
+from previews import verify_slots
 
 APP = "motion-studio"
 PROJECT = "Documents/cardboard-studio.motion.json"
@@ -325,6 +326,15 @@ def exercise(browser, origin, db, paths, out):
         except Exception:
             fresh.screenshot(path=out / "files-failure.png")
             raise
+        # Exercise the actual enrolled asset route again after the fixture loses its grant.
+        asset = next(p for p in reversed(assets) if p.startswith("/app-previews/") and p.endswith(paths[APP]))
+        assert fresh.request.get(origin + asset).status == 200
+        db.execute("""DELETE FROM webos_files.app_preview WHERE app='motion-studio'
+                      AND subject=(SELECT subject FROM webos_identity.account WHERE username='alex')""")
+        assert fresh.request.get(origin + asset).status == 403
+        fresh.evaluate("refreshPreviewApps()")
+        expect(fresh.locator(".window:has(.motion-studio)")).to_have_attribute("inert", "")
+        print("PASS  Revocation blocks the enrolled asset route and disables the open editor", flush=True)
         fresh.close()
         # Each fresh desktop probes its optional panel layout. The two
         # cross-account reads and the stale upload must fail in exactly this way.
@@ -355,6 +365,7 @@ if __name__ == "__main__":
     args.out.mkdir(parents=True, exist_ok=True)
     build = args.build.resolve(strict=True)
     paths = verify(build)
+    verify_slots(build)
     with lab(build) as (origin, db, _), sync_playwright() as pw:
         browser = pw.chromium.launch()
         try:
