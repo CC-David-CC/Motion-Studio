@@ -150,7 +150,7 @@ def images(page, app, out):
     expect(app).to_have_attribute("aria-busy", "false")
     embedded = read(page)["doc"]["asset"]
     assert embedded["name"] == "picture.png" and embedded["src"].startswith("data:image/webp;base64,")
-    button(page, "Close").click()
+    button(page.locator(".window:has(.motion-studio)"), "Close").click()
     expect(app).to_have_count(0)
     app = launch(page)
     open_project(page, app)

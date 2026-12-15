@@ -16,7 +16,7 @@ from cryptography.hazmat.primitives.asymmetric import ec
 import psycopg
 
 
-def migrate(backend, root, env, origin, expected_files):
+def migrate(backend, root, env, origin, profile):
     sys.path.insert(0, str(backend / "packages"))
     from webos_accounts import jose
 
@@ -41,7 +41,8 @@ def migrate(backend, root, env, origin, expected_files):
     accounts = scripts("migrations/postgres")
     ledger = scripts("migrations/ledger/postgres")
     files = scripts("migrations/storage/postgres")
-    if [len(group) for group in (accounts, ledger, files)] != [17, 11, expected_files]:
+    counts = {"template": (17, 11, 58), "base": (17, 11, 62), "release": (18, 12, 62)}
+    if tuple(len(group) for group in (accounts, ledger, files)) != counts[profile]:
         raise ValueError("Review the pinned migration set and dependencies before testing")
     # Accounts 005 binds an initial operator. This synthetic row has no usable password.
     for path in accounts[:8] + ledger + accounts[8:] + files:
@@ -82,7 +83,7 @@ def lab(build):
         pg = ["pg_ctl", "-D", data, "-s", "-w"]
         sp.run([*pg, "-l", root / "pg.log", "-o", f"-k {temp} -p 5443 -h ''", "start"], env=env, check=True)
         try:
-            migrate(backend, root, env, origin, {"template": 58, "release": 62}[json.loads((build / "source.json").read_text())["profile"]])
+            migrate(backend, root, env, origin, json.loads((build / "source.json").read_text())["profile"])
             command = [sys.executable, "-B", backend / "run_development.py", "--port", port,
                        "--public-root", build / "site", "--private-root", root / "gateway",
                        "--postgres-service", "demo_issuer", "--postgres-issuer-dir", root / "issuer",

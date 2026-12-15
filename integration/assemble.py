@@ -14,7 +14,8 @@ import sys
 
 APP = Path(__file__).resolve().parents[1]
 PARENTS = {
-    "release": "c96c53fcc598594715e8d210d7c1cc4779b92377",
+    "release": "c71eaa981ed593c2a6162b0a94c1ed63dce1e1f4",
+    "base": "c96c53fcc598594715e8d210d7c1cc4779b92377",
     "template": "01f69992619c79bcdb42d89ebec3107f9e349808",
 }
 URL = "https://github.com/CC-David-CC/Motion-Studio.git"
