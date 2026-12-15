@@ -165,12 +165,12 @@ export function markup(webos) {
     <div role="status" aria-live="polite" class="toast" hidden></div>
     <input type="file" data-open-project accept=".motion.json,.json,application/json" hidden>
     <input type="file" data-open-image accept="image/png,image/jpeg,image/webp" hidden>
-    <dialog data-preview>
+    <dialog data-preview aria-label="Preview">
       <div class="dialog-bar"><h2>Preview</h2>${button('close','close','Close preview')}</div>
       <div class="preview-mat"><div data-player></div></div>
       <div class="preview-help"><span>Tap the artwork to interact</span>${button('preview-replay','undoAll','Replay preview','outline','Replay')}</div>
     </dialog>
-    <dialog data-help>
+    <dialog data-help aria-label="Offline guide">
       <div class="dialog-bar"><h2>Offline guide</h2>${button('close','close','Close guide')}</div>
       <ol>
         <li><b>Start with a template.</b> Edit the text and colors. Drag the artwork to position it, or use its arrow keys. Import a PNG, JPEG or WebP to replace it.</li>
@@ -180,7 +180,7 @@ export function markup(webos) {
       </ol>
       <p>The local version runs without internet after setup. WebOS sign-in and My Files need the desktop service. Destination links open only when clicked.</p>
     </dialog>
-    <dialog data-export>
+    <dialog data-export aria-label="Export">
       <div class="dialog-bar"><h2>Export</h2>${button('close','close','Close export')}</div>
       <div class="export-options">
         ${Object.entries(formats).map(([type,[ico,title,desc]]) =>

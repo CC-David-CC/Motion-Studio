@@ -3,7 +3,7 @@ import { filename, serialize, sizes, slug } from './project.mjs';
 import { movie, snapshot, standalone } from './export.mjs';
 import { formats } from './view.mjs';
 
-export function downloads(root, host, bundle, signal, changed) {
+export function downloads(root, host, bundle, signal, changed, check) {
   const dialog = root.querySelector('[data-export]');
   const find = s => dialog.querySelector(s);
   const options = find('.export-options'), batch = find('[data-batch]');
@@ -18,7 +18,7 @@ export function downloads(root, host, bundle, signal, changed) {
     urls.delete(url);
   }
   function download(blob, name) {
-    signal.throwIfAborted();
+    check();
     const url = URL.createObjectURL(blob);
     const link = document.createElement('a');
     link.download=name;
@@ -80,7 +80,7 @@ export function downloads(root, host, bundle, signal, changed) {
         };
         progress.value=i/queue.length*100;
         detail.textContent='Preparing file…';
-        if (type === 'mp4') result=await movie(p,plates,image,() => host.tools.createFFmpeg(),stopped,update);
+        if (type === 'mp4') result=await movie(p,plates,image,host.tools?.createFFmpeg?.bind(host.tools),stopped,update);
         else if (type === 'png') result=await snapshot(p,plates,image,pose,true);
         else if (type === 'html') result=standalone(p,bundle);
         else result=new Blob([serialize(p)],{type:'application/json'});

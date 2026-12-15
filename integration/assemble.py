@@ -87,6 +87,22 @@ def integrate(host, pin):
                              "guest": False, "source": COMPONENT})
         catalog.write_text(json.dumps(data, ensure_ascii=False, indent=2) + "\n")
         files.append("apps/launchers.json")
+    # Limit routing to this compound extension. Generic JSON keeps its existing default.
+    viewer = host / "assembly/viewer"
+    associations = viewer / "file-associations.mjs"
+    choices = re.search(r"export function accountFileOpenChoices\(path(?:, data)?\) \{",
+                        associations.read_text()).group()
+    edit(associations,
+         (choices, choices + "\n  if (/[.]motion[.]json$/i.test(path)) return "
+          "[{id:'motion-studio',label:'Motion Studio'},{id:'text',label:'Text Editor'}];"),
+         ("export function accountFileApp(path, sourceApp, data) {",
+          "export function accountFileApp(path, sourceApp, data) {\n"
+          "  if (sourceApp==='files' && /[.]motion[.]json$/i.test(path)) return 'motion-studio';"))
+    target = "let target = file.openWith ?? accountFileApp(file.path,kind,file.data);"
+    edit(viewer / "account-app.mjs",
+         ("const appSpecificFileOpeners = new Set([", "const appSpecificFileOpeners = new Set(['motion-studio',"),
+         (target, target + "\n      if (target==='motion-studio' && !appAvailable(target)) target='text';"))
+    files.extend(["assembly/viewer/file-associations.mjs", "assembly/viewer/account-app.mjs"])
     snippet = (APP / "integration/viewer.mjs.in").read_text()
     edit(host / "scripts/build_viewer.mjs",
          ("const knownFlags = [", "const knownFlags = ['--motion-studio',"),

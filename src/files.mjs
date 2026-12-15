@@ -102,5 +102,26 @@ export function workspace(host, signal) {
     if (!receipt?.sha256) throw new WorkspaceError('Missing save receipt. Keep this draft open.');
     return { owner,path,sha256:receipt.sha256,acceptedRevision:receipt.acceptedRevision };
   }
-  return {check,open,save};
+  async function launch() {
+    check();
+    const target=host.w?.launchContext;
+    if (!target) return null;
+    if (target.version!==1 || target.storage!=='account' || target.owner!==owner ||
+        typeof target.path!=='string' || target.path.startsWith('/') ||
+        (target.restore!==true && !/^[0-9a-f]{64}$/.test(target.sha256)))
+      throw new WorkspaceError('Choose a project from the current account.');
+    const item=await open('project',workspacePath(target.path));
+    check();
+    if ((target.sha256 && item.binding.sha256!==target.sha256) ||
+        (target.acceptedRevision && item.binding.acceptedRevision!==target.acceptedRevision))
+      throw new WorkspaceError('The project changed. Choose the current file in My Files.');
+    return item;
+  }
+  function bind(binding) {
+    check();
+    if (!binding && !host.w?.launchContext) return;
+    if (binding && binding.owner!==owner) throw new WorkspaceError('Choose a project from the current account.');
+    host.desktop?.updateAccountFileBinding?.(host.w,binding || {owner,path:null,sha256:null});
+  }
+  return {check,open,save,launch,bind};
 }

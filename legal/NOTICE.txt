@@ -2,6 +2,7 @@ Browser video export uses @ffmpeg/core 0.12.10 from https://www.npmjs.com/packag
 The distributed FFmpeg WebAssembly core includes FFmpeg and third-party codecs, including x264.
 The package declares GPL-2.0-or-later. See GPL-2.txt.
 FFmpeg source and licensing information: https://ffmpeg.org/download.html and https://ffmpeg.org/legal.html
-FFmpeg.wasm source, dependencies and build recipes: https://github.com/ffmpegwasm/ffmpeg.wasm
+FFmpeg.wasm source, dependencies and build recipes: https://github.com/ffmpegwasm/ffmpeg.wasm/tree/71aa99d37c02a7b4c435275ca9ef50e612f6efa1
+The upstream Dockerfile selects FFmpeg n5.1.4 and Emscripten 3.1.40.
 x264 source and licensing information: https://www.videolan.org/developers/x264.html
 The editor and HTML exports use DM Sans and DM Serif Display. See OFL.txt in the editor bundle or the embedded notices in HTML exports.

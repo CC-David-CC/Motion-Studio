@@ -33,6 +33,7 @@ p, small { display:block; font-size:12px; font-weight:460; line-height:1.5; colo
 .group, .section-row, .dialog-bar, .dialog-actions, .preview-help { display:flex; align-items:center; gap:6px }
 .section-row,.dialog-bar,.preview-help { justify-content:space-between }
 .shell {
+  color:var(--ink);
   display:grid; height:100%; max-width:100%; background:var(--bg); position:relative; overflow:hidden;
   grid-template-columns:222px minmax(0,1fr) 287px; grid-template-rows:64px minmax(0,1fr) 188px;
   grid-template-areas:'top top top' 'library stage inspector' 'library timeline inspector';
@@ -142,7 +143,7 @@ input[type=range] { accent-color:var(--active); margin:0 }
 .tracknames button { justify-content:flex-start; font-size:12px; min-height:0; padding:0 5px; gap:8px }
 .tracknames span { overflow:hidden; text-overflow:ellipsis }
 .tracknames svg { color:var(--dim) }
-.ruler { position:relative; pointer-events:none; font:500 10.5px/1.2 "Motion Sans", sans-serif; color:#757987; background:repeating-linear-gradient(to right,#d4d5df 0 1px,transparent 1px var(--tick,4%)) left bottom / 100% 5px no-repeat }
+.ruler { position:relative; pointer-events:none; font:500 10.5px/1.2 "Motion Sans", sans-serif; color:#626779; background:repeating-linear-gradient(to right,#d4d5df 0 1px,transparent 1px var(--tick,4%)) left bottom / 100% 5px no-repeat }
 .ruler span { position:absolute; transform:translateX(-50%); text-align:center; top:8px; font-variant-numeric:tabular-nums }
 .lane { position:relative; min-width:0; border-radius:6px; display:flex; align-items:center; cursor:crosshair }
 .art-lane { background:#dfddff; border:1px solid #ccc8ff }
@@ -223,6 +224,7 @@ progress { accent-color:var(--active); width:100%; height:8px; border:0 }
   .mat { padding:16px }
 }
 @container studio (max-width:589px) {
+  header > .grow { display:none }
   .wordmark svg { width:28px; height:28px }
   header { padding-inline:9px; gap:4px }
   .project-name { border:0; padding-left:5px; flex:1; max-width:none }

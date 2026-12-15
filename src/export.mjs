@@ -29,6 +29,7 @@ export function snapshot(p, plates, asset, pose, movie = false) {
 }
 
 function toBlob(canvas, type = 'image/png') {
+  if (canvas.convertToBlob) return canvas.convertToBlob({type,quality:.97});
   return new Promise((resolve,reject) => canvas.toBlob(blob => {
     if (!blob || blob.type !== type) reject(Error('The browser could not draw this frame.'));
     else resolve(blob);
@@ -40,7 +41,9 @@ function toBlob(canvas, type = 'image/png') {
 const maxInput = 120 * 1024 * 1024;
 async function frameStream(p, plates, image, signal, progress, jpeg = false) {
   const count = Math.round(p.duration*fps);
-  const canvas = document.createElement('canvas');
+  const [w,h]=dimensions(p.size);
+  const canvas = typeof OffscreenCanvas === 'function' && OffscreenCanvas.prototype.convertToBlob
+    ? new OffscreenCanvas(w,h) : document.createElement('canvas');
   const frames = [];
   let previous, blob, total=0;
   for (let i=0; i<count; i++) {

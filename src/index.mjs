@@ -38,7 +38,7 @@ export function mount(host) {
   let plates, stage, tracks, player, zoom=null, timer, observer;
   let revision=0, busy=true, paused=false, typing='', sourceDirty=false;
   const past=[], future=[];
-  const exporter=downloads(root,host,bundle,signal,notify);
+  const exporter=downloads(root,host,bundle,signal,notify,check);
   const dirty=()=>saved!==state || sourceDirty;
   const pending=()=>busy || exporter.pending;
   const snapshot=()=>({revision,dirty:dirty(),pending:pending()});
@@ -97,14 +97,21 @@ export function mount(host) {
     board.style.width=`${Math.round(factor*w)}px`;
     cmd('fit').textContent=Math.round(factor*100)+'%';
     cmd('fit').dataset.factor=String(factor);
+    cmd('fit').setAttribute('aria-label',cmd('fit').textContent+' · Fit to canvas');
   }
   function panel(which='') {
+    const previous=shell.dataset.panel;
     const drawer=which && ((which==='templates' && element.clientWidth<=1040) ||
         (which==='inspector' && element.clientWidth<=800));
     shell.dataset.panel=drawer?which:'';
     find('.shade').hidden=!drawer;
     for (const panel of [library,inspector,find('header'),find('main'),find('.timeline')]) {
       panel.inert=!!drawer && panel!==(which==='templates'?library:inspector);
+    }
+    if (previous !== shell.dataset.panel) {
+      const opened=which==='templates'?library:inspector;
+      const target=drawer ? opened.querySelector('.close-panel') : cmd(previous);
+      target?.focus({preventScroll:true});
     }
   }
   const sourceText=()=>JSON.stringify({...state.p,asset:state.p.asset ? {name:state.p.asset.name} : null},null,2);
@@ -172,6 +179,7 @@ export function mount(host) {
     check();
     state={p:project,image};
     binding=file;
+    files?.bind(file);
     saved=state;
     savedName=origin;
     sourceDirty=false;
@@ -197,6 +205,7 @@ export function mount(host) {
         check();
         if (!next) return;
         binding=next;
+        files.bind(next);
         saved=state;
         savedName='Saved in My Files';
         toast('Saved in My Files · '+next.path);
@@ -374,7 +383,12 @@ export function mount(host) {
     root.addEventListener('keydown',e=>{
       if (e.defaultPrevented || e.isComposing || find('dialog[open]')) return;
       const key=e.key.toLowerCase();
-      if (key==='escape') { closeMenu();panel();return; }
+      if (key==='escape' && (shell.dataset.panel || !menu.hidden)) {
+        e.stopPropagation();
+        e.preventDefault();
+        if (!menu.hidden) cmd('open').focus();
+        closeMenu();panel();return;
+      }
       const modifier=e.ctrlKey || e.metaKey;
       if (modifier && key==='s') {e.preventDefault();save(e.shiftKey);return;}
       if (e.target.matches('textarea,input,select')) return;
@@ -406,10 +420,21 @@ export function mount(host) {
     });
     observer.observe(area);
     shell.tabIndex=-1;
+    let selected, image, openError;
+    if (files && host.w?.launchContext) {
+      try {
+        selected=await files.launch();
+        image=await decodeAsset(selected.project.asset);
+      } catch (error) { selected=null; openError=error; }
+    }
+    check();
     busy=false;
     shell.inert=false;
     const phone=element.clientWidth>0 && element.clientWidth<540 && element.clientHeight>610;
-    replace(phone ? newProject('cardboard','300x600') : state.p,null);
+    if (selected) replace(selected.project,image,selected.binding,'Saved in My Files');
+    else replace(phone ? newProject('cardboard','300x600') : state.p,null);
+    if (openError) report(openError instanceof WorkspaceError ? openError :
+      new WorkspaceError('Cannot open that file. The template is a new project.'));
     element.dataset.ready='true';
   }
 
