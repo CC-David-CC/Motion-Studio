@@ -126,7 +126,15 @@ async function faults(){
   await awaitDesign();
   await click('Regenerate');
   await awaitDesign();
+  const paid=requests.length;
   await click('Edit prompt');
+  await box('idea').fill('A different brief');
+  await click('Back to preview');
+  await box('result').waitFor();
+  assert.equal(requests.length,paid);
+  await click('Edit prompt');
+  assert((await box('idea').inputValue()).includes('Pine House'));
+  await click('Back to preview');
   await page.keyboard.press('Escape');
   assert.equal(await field('name').inputValue(),'Cardboard Studio');
   console.log('PASS unavailable model, lost answer, insufficient funds, invalid design, cancellation, duplicate click and regeneration');

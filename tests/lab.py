@@ -45,7 +45,7 @@ def migrate(backend, root, env, origin, profile, compute):
     ledger = scripts("migrations/ledger/postgres")
     files = scripts("migrations/storage/postgres")
     counts = {"template": (17, 11, 58), "base": (17, 11, 62),
-              "routing": (18, 12, 62), "release": (18, 12, 62)}
+              "routing": (18, 12, 62), "drawing": (18, 12, 62), "release": (18, 12, 62)}
     if tuple(len(group) for group in (accounts, ledger, files)) != counts[profile]:
         raise ValueError("Review the pinned migration set and dependencies before testing")
     # Accounts 005 binds an initial operator. This synthetic row has no usable password.

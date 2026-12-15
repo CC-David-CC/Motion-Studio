@@ -1,5 +1,5 @@
 // Runs only from the temporary WebOS lab's private working directory.
-import { existsSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, readFileSync, unlinkSync, writeFileSync } from 'node:fs';
 import { setTimeout as delay } from 'node:timers/promises';
 import { requestDesign, models } from '../scripts/brief.mjs';
 import { demo } from './design-fixture.mjs';
@@ -14,7 +14,9 @@ if (existsSync('fixture-key')) {
   if (!prompt.endsWith('Brief: "Sun Path: explain solar power charging a battery. Use gold and a gentle reveal."'))
     process.exit(1);
   writeFileSync('sent','1',{flag:'wx'});
-  const result=await requestDesign(readFileSync('fixture-key','utf8'),models[0],prompt);
+  const key=readFileSync('fixture-key','utf8');
+  unlinkSync('fixture-key');
+  const result=await requestDesign(key,models[0],prompt);
   writeFileSync('usage.json',JSON.stringify({model:result.model,counts:result.counts}));
   text=result.text;
 } else {

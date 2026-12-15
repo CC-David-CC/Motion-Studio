@@ -14,7 +14,8 @@ import sys
 
 APP = Path(__file__).resolve().parents[1]
 PARENTS = {
-    "release": "adf56bf75254974644a5b395c6b39b79e71b66cb",
+    "release": "b72817a8bd86ed61a6349afd2a690959bcbe2b21",
+    "drawing": "adf56bf75254974644a5b395c6b39b79e71b66cb",
     "routing": "c71eaa981ed593c2a6162b0a94c1ed63dce1e1f4",
     "base": "c96c53fcc598594715e8d210d7c1cc4779b92377",
     "template": "01f69992619c79bcdb42d89ebec3107f9e349808",
@@ -199,6 +200,6 @@ if __name__ == "__main__":
     parser.add_argument("--offline", action="store_true", help="Use only the local npm cache")
     parser.add_argument("--snapshot", type=Path, help="Also rehearse the full catalog using a local public snapshot")
     args = parser.parse_args()
-    if args.snapshot and args.profile not in ("release", "routing"):
+    if args.snapshot and args.profile not in ("release", "drawing", "routing"):
         parser.error("A public snapshot requires the matching release overlay")
     assemble(args.webos.resolve(strict=True), args.output.absolute(), args.profile, args.offline, args.snapshot)

@@ -35,10 +35,10 @@ export function designPrompt({brief, ...options}) {
   const choice = template==='auto' ? 'Choose the closest template.' : 'Use template "'+template+'".';
   return `Design a ${duration}-second ${size} interactive animation. Return only one JSON object with exactly these nine string fields. No markdown, code or links.
 - template: cardboard (architecture ad, lift floors), speaker (portable audio demo, open grille), solar (explainer, trace energy from panel to battery). ${choice}
-- brand: name from brief, up to 18 characters
+- brand: preserve the exact brand name from the brief, up to 18 characters
 - headline: short first part, up to 14 characters
-- highlight: final NEW word or phrase, up to 11 characters. These join into one headline. Do not repeat words.
-- caption: useful supporting line, up to 40 characters
+- highlight: final NEW word or phrase, up to 11 characters. Write ONE natural sentence across headline and highlight, like "Make room" and "for sound." Never repeat the action in the headline.
+- caption: short benefit, up to 40 characters. Avoid invented facts, guarantees and superlatives
 - action: button text for the artwork interaction, up to 14 characters
 - palette: ${Object.keys(colors).join(', ')}
 - motion: reveal (open), assemble (close), tour (open and close), pulse (bounce). Prefer reveal for solar.

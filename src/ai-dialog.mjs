@@ -71,7 +71,9 @@ export function aiDialog(root,host,plates,{signal,check,notify,dirty,keep,accept
   const back=find('back'), brief=find('brief'), sample=find('sample'), model=find('model');
   const hosted=!!host.storage;
   const capable=hosted ? !!host.compute : !!host.localDesign;
-  let controller, guard, working=false, allowed=false, resume=false, draft, player, protecting=false;
+  let controller, working=false, allowed=false, resume=false, draft, player, protecting=false, editing=false;
+  // Users can go back to the last paid preview without another request.
+  let prior;
   const input=()=>({template:genre.value,size:size.value,duration:+seconds.value});
   function feedback(label='',error=false) {
     message.classList.toggle('bad',error);
@@ -80,20 +82,20 @@ export function aiDialog(root,host,plates,{signal,check,notify,dirty,keep,accept
   function draw() {
     const unavailable=!capable;
     find('unavailable').hidden=!unavailable;
-    brief.hidden=unavailable || !!draft || protecting || resume;
+    brief.hidden=unavailable || (!!draft && !editing) || protecting || resume;
     brief.disabled=working;
     find('model-wrap').hidden=hosted;
     find('protect').hidden=!protecting;
-    find('result').hidden=!draft || protecting || working;
+    find('result').hidden=!draft || protecting || working || editing;
     find('running').hidden=!working;
     notice.hidden=unavailable || protecting || working;
     back.parentElement.hidden=unavailable;
-    back.textContent=working?'Stop waiting':protecting?'Back':draft?'Edit prompt':'Cancel';
-    use.hidden=!draft || working;
+    back.textContent=working?'Stop waiting':protecting?'Back':editing?'Back to preview':draft?'Edit prompt':'Cancel';
+    use.hidden=!draft || working || editing;
     use.textContent=protecting?'Discard and open':'Edit animation';
     generate.hidden=unavailable || working || protecting;
-    generate.classList.toggle('primary',!draft);
-    generate.classList.toggle('outline',!!draft);
+    generate.classList.toggle('primary',!draft || editing);
+    generate.classList.toggle('outline',!!draft && !editing);
     generate.textContent=resume?'Check request':draft?'Regenerate':'Generate';
     generate.disabled=working || (!resume && (!allowed || !idea.value.trim()));
   }
@@ -101,11 +103,13 @@ export function aiDialog(root,host,plates,{signal,check,notify,dirty,keep,accept
     player?.dispose();
     player=null;
     draft=null;
-    protecting=false;
+    protecting=editing=false;
+    prior=null;
   }
   function preview(p,detail) {
     clearPreview();
     draft=p;
+    prior={...input(),idea:idea.value,model:model.value};
     const [w,h]=dimensions(p.size);
     sample.style.width=`min(100%,${w}px,${Math.round(34*w/h)}dvh)`;
     player=createStage(sample,plates);
@@ -117,7 +121,7 @@ export function aiDialog(root,host,plates,{signal,check,notify,dirty,keep,accept
     dialog.scrollTop=0;
   }
   function stop() {
-    guard?.disconnect();
+    guard.disconnect();
     controller?.abort();
     clearPreview();
     working=false;
@@ -230,7 +234,7 @@ export function aiDialog(root,host,plates,{signal,check,notify,dirty,keep,accept
         working=false;
         draw();
         notify();
-        if (draft) use.focus();
+        if (draft && !editing) use.focus();
         await quote(run);
       }
     }
@@ -247,10 +251,20 @@ export function aiDialog(root,host,plates,{signal,check,notify,dirty,keep,accept
   back.onclick=()=>{
     if (working || (!draft && !protecting)) return close();
     if (protecting) protecting=false;
-    else clearPreview();
+    else if (editing) {
+      idea.value=prior.idea;
+      genre.value=prior.template;
+      size.value=prior.size;
+      seconds.value=String(prior.duration);
+      model.value=prior.model;
+      editing=false;
+    } else {
+      editing=true;
+      player.pause();
+    }
     feedback();
     draw();
-    (draft?use:idea).focus();
+    (editing?idea:use).focus();
   };
   use.onclick=()=>{
     if (dirty() && !protecting) {
@@ -274,7 +288,7 @@ export function aiDialog(root,host,plates,{signal,check,notify,dirty,keep,accept
   dialog.oncancel=e=>{e.preventDefault();close();};
   // A modal dialog escapes ancestor inertness. Dismiss it immediately if
   // WebOS revokes this window's preview admission.
-  guard=new MutationObserver(entries=>{
+  const guard=new MutationObserver(entries=>{
     if (entries.some(entry=>entry.target.inert)) close();
   });
   signal.addEventListener('abort',stop,{once:true});
