@@ -5,6 +5,7 @@ from contextlib import contextmanager
 from pathlib import Path
 import re
 import secrets
+import signal
 import tempfile
 
 from playwright.sync_api import Error as BrowserError, sync_playwright
@@ -38,7 +39,7 @@ def session(build, downloads):
     print("This is a local test account. My Files is cleared when you exit.", flush=True)
     print("Use Export → Project file to keep your work in", folder, flush=True)
     with lab(build) as (origin, db, _), sync_playwright() as pw:
-        browser = pw.chromium.launch(headless=False, args=["--start-maximized"])
+        browser = pw.chromium.launch(headless=False, handle_sigint=False, args=["--start-maximized"])
         try:
             context = browser.new_context(accept_downloads=True, no_viewport=True, service_workers="block")
 
@@ -61,18 +62,30 @@ def session(build, downloads):
                 browser.close()
 
 
-if __name__ == "__main__":
+def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("build", type=Path, help="Existing local preview from integration/assemble.py")
     parser.add_argument("--downloads", type=Path, default=Path("artifacts/exports"))
     args = parser.parse_args()
-    try:
-        with session(args.build.resolve(strict=True), args.downloads.resolve()) as (page, _, _):
+    # A signal raised inside Playwright's dispatcher can interrupt its cleanup.
+    # Mark the request and let the current browser operation return normally.
+    stopping = False
+
+    def request_stop(*_):
+        nonlocal stopping
+        stopping = True
+
+    signal.signal(signal.SIGINT, request_stop)
+    signal.signal(signal.SIGTERM, request_stop)
+    with session(args.build.resolve(strict=True), args.downloads.resolve()) as (page, _, _):
+        while not stopping and not page.is_closed():
             try:
-                page.wait_for_event("close", timeout=0)
+                page.wait_for_timeout(250)
             except BrowserError:
-                if not page.is_closed():
+                if not (page.is_closed() or stopping):
                     raise
-    except KeyboardInterrupt:
-        print("Stopping local preview.")
     print("Temporary desktop stopped. Exported files are still on disk.")
+
+
+if __name__ == "__main__":
+    main()
