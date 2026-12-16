@@ -24,6 +24,16 @@ def verify_slots(build):
     receipt = json.loads(review.read_text())
     profile = json.loads((build / "site/viewer-profile.json").read_text())
     before = receipt["previousPreviews"]
+    if receipt.get("audience") == "signed-in":
+        assert len(before) == 21 and profile["accountCanaries"] == before
+        assert "motion-studio" not in before and "motion-studio" in profile["apps"]
+        upstream = sp.check_output(["git", "--no-optional-locks", "-C", build / "host",
+                                    "show", "HEAD^:scripts/app_previews.py"])
+        assert upstream == (build / "backend/app_previews.py").read_bytes()
+        for name, digest in receipt["proposedViewerFiles"].items():
+            assert hashlib.sha256((build / "site" / name).read_bytes()).hexdigest() == digest
+        print("PASS  Unchanged gateway and all 21 original private previews", flush=True)
+        return
     after = before + ["motion-studio"]
     assert len(before) == 21 and len(set(after)) == 22 and profile["accountCanaries"] == after
     for name, digest in receipt["proposedViewerFiles"].items():

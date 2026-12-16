@@ -22,12 +22,22 @@ def read_archive(path):
     return files
 
 
+def source_pins_match(new, receipt):
+    doc = json.loads(new[RELEASE])
+    build = json.loads(new[RECEIPT])
+    return (doc["appOverlays"] == build["appOverlays"]
+            and doc["motionStudio"] == build["motionStudio"]
+            and doc["motionStudio"]["sourceCommit"] == receipt["components"]["apps/motion-studio"]
+            and doc["motionStudio"]["toolCommit"] == receipt["components"]["engines/ffmpeg"]
+            and all(doc["components"][name] == pin for name, pin in receipt["components"].items()))
+
+
 def check(folder, snapshot, gateway=None, full=False):
     receipt = json.loads((folder / "release.json").read_bytes())
     require(receipt["schema"] == "motion-studio-candidate/1", "Unknown update")
     require(sha((snapshot / RELEASE).read_bytes()) == receipt["previousRelease"] == BASE,
             "The viewer has changed since qualification")
-    expected = {prefix + side + "-delta.tar" for prefix in ("", "rollback/") for side in ("viewer", "backend")}
+    expected = {"viewer-delta.tar", "rollback/viewer-delta.tar"}
     expected.update(f"sources/{repo}.bundle" for repo in REPOS)
     require(receipt["artifacts"].keys() == expected, "Incomplete package inventory")
     for name in expected:
@@ -58,10 +68,10 @@ def check(folder, snapshot, gateway=None, full=False):
         verify(updated, path, new[path])
     profile = json.loads(old[PROFILE])
     previews = profile["accountCanaries"]
-    require(receipt["previews"] == {"previous": previews, "current": previews + [APP]} and
+    require(receipt["audience"] == "signed-in" and receipt["previews"] == {"previous": previews, "current": previews} and
             len(previews) == 21 and not profile["offlineCache"], "Preview configuration mismatch")
     require(json.loads(new[PROFILE]) == {**profile, "apps": profile["apps"] + [APP],
-            "backgroundTools": [TOOL], "accountCanaries": previews + [APP]}, "Profile changed unexpectedly")
+            "backgroundTools": [TOOL]}, "Profile changed unexpectedly")
     before, after = (catalog(json.loads(doc[CATALOG])) for doc in (old, new))
     require(list(after) == [*before, APP, TOOL] and all(before[k] == after[k] for k in before if k != "files"),
             "Other catalog entries changed")
@@ -83,13 +93,11 @@ def check(folder, snapshot, gateway=None, full=False):
                 and current["apps"] == profile["apps"] + [APP] and current["backgroundTools"] == [TOOL]
                 and not current.get("developmentOnly"), "Invalid release history")
     require(json.loads(new[CACHE])["version"] == "webos-viewer-cache-disabled/1", "Check cache policy")
-    for route, state in ((folder / "rollback", "previous"), (folder, "current")):
-        files = read_archive(route / "backend-delta.tar")
-        require(set(files) == {GATEWAY} and sha(files[GATEWAY]) == receipt["gateway"][state], "Wrong gateway")
+    require(source_pins_match(new, receipt), "Proposed source and package pins differ")
     if gateway:
-        require(sha(gateway.read_bytes()) == receipt["gateway"]["previous"], "The installed gateway differs")
+        require(sha(gateway.read_bytes()) == receipt["gatewaySHA256"], "The installed gateway differs")
     print(f"PASS  {len(rows)-len(REPLACE):,} unmodified inventory records, {len(REPLACE)} replacements, "
-          f"{len(added)} added assets and one gateway module")
+          f"{len(added)} added assets and no backend update")
     return receipt
 
 

@@ -29,7 +29,7 @@ def verify(build):
         package = json.loads((build / "tested-package.json").read_bytes())
         manifest = (build / "site/viewer-release.json").read_bytes()
         assert hashlib.sha256(manifest).hexdigest() == package["release"]
-        assert hashlib.sha256((build / "backend/app_previews.py").read_bytes()).hexdigest() == package["gateway"]["current"]
+        assert hashlib.sha256((build / "backend/app_previews.py").read_bytes()).hexdigest() == package["gatewaySHA256"]
         assert "developmentOnly" not in receipt and receipt["backgroundTools"] == ["ffmpeg"]
         assert receipt["appOverlays"][-1]["parentCommit"] == package["parent"]
         assert receipt["apps"].count(APP) == 1 and "ffmpeg" not in receipt["apps"]
@@ -77,7 +77,14 @@ def login(page, origin, username, password, register=True):
     expect(button(page, "Session: " + username)).to_be_visible(timeout=20000)
 
 
+def signed_release(page):
+    return page.evaluate("!window.CODI_VIEWER_PROFILE.accountCanaries.includes('motion-studio')")
+
+
 def admit(page, db, username):
+    if signed_release(page):
+        assert not db.execute("SELECT 1 FROM webos_files.app_preview WHERE app='motion-studio'").fetchone()
+        return
     db.execute("""INSERT INTO webos_files.app_preview(app, subject)
                   SELECT 'motion-studio', subject FROM webos_identity.account WHERE username=%s""", (username,))
     page.evaluate("refreshPreviewApps()")
@@ -245,8 +252,9 @@ def exercise(browser, origin, db, paths, out):
     page = tab()
     try:
         password = secrets.token_urlsafe(18)
-        assert page.request.get(origin + "/" + paths[APP]).status == 403
         page.goto(origin)
+        released = signed_release(page)
+        assert page.request.get(origin + "/" + paths[APP]).status == (200 if released else 403)
         button(page, "Applications").click()
         page.get_by_role("menuitem", name="Animation & Video", exact=True).hover()
         expect(page.get_by_role("menuitem", name="Motion Studio", exact=True)).to_have_count(0)
@@ -255,9 +263,11 @@ def exercise(browser, origin, db, paths, out):
         login(page, origin, "alex", password)
         button(page, "Applications").click()
         page.get_by_role("menuitem", name="Animation & Video", exact=True).hover()
-        expect(page.get_by_role("menuitem", name="Motion Studio", exact=True)).to_have_count(0)
+        expect(page.get_by_role("menuitem", name="Motion Studio", exact=True)).to_have_count(1 if released else 0)
+        expect(page.get_by_role("menuitem", name="FFmpeg", exact=True)).to_have_count(0)
         page.keyboard.press("Escape")
-        print("PASS  Guest and unenrolled menus exclude Motion Studio", flush=True)
+        print("PASS  Guest hidden, signed-in launcher visible without a preview grant" if released else
+              "PASS  Guest and unenrolled menus exclude Motion Studio", flush=True)
         admit(page, db, "alex")
         app = launch(page)
         app.screenshot(path=out / "desktop.png")
@@ -272,7 +282,7 @@ def exercise(browser, origin, db, paths, out):
         expect(app).to_have_attribute("aria-busy", "false")
         second = read(page)
         assert first["hash"] != second["hash"] and second["doc"]["headline"] == "From flat to"
-        print("PASS  Registration, preview admission, launcher and signed My Files create/update", flush=True)
+        print("PASS  Registration, launcher and signed My Files create/update", flush=True)
 
         field(app, "Headline").fill("Unsaved")
         button(page, "Close").click()
@@ -343,15 +353,21 @@ def exercise(browser, origin, db, paths, out):
         except Exception:
             fresh.screenshot(path=out / "files-failure.png")
             raise
-        # Exercise the actual enrolled asset route again after the fixture loses its grant.
-        asset = next(p for p in reversed(assets) if p.startswith("/app-previews/") and p.endswith(paths[APP]))
-        assert fresh.request.get(origin + asset).status == 200
-        db.execute("""DELETE FROM webos_files.app_preview WHERE app='motion-studio'
-                      AND subject=(SELECT subject FROM webos_identity.account WHERE username='alex')""")
-        assert fresh.request.get(origin + asset).status == 403
-        fresh.evaluate("refreshPreviewApps()")
-        expect(fresh.locator(".window:has(.motion-studio)")).to_have_attribute("inert", "")
-        print("PASS  Revocation blocks the enrolled asset route and disables the open editor", flush=True)
+        if released:
+            assert "/" + paths[APP] in assets
+            assert not any(p.startswith("/app-previews/") and p.endswith(paths[APP]) for p in assets)
+            assert not db.execute("SELECT 1 FROM webos_files.app_preview WHERE app='motion-studio'").fetchone()
+            print("PASS  Both registered accounts opened the production bundle without preview grants", flush=True)
+        else:
+            # Exercise the actual enrolled asset route again after the fixture loses its grant.
+            asset = next(p for p in reversed(assets) if p.startswith("/app-previews/") and p.endswith(paths[APP]))
+            assert fresh.request.get(origin + asset).status == 200
+            db.execute("""DELETE FROM webos_files.app_preview WHERE app='motion-studio'
+                          AND subject=(SELECT subject FROM webos_identity.account WHERE username='alex')""")
+            assert fresh.request.get(origin + asset).status == 403
+            fresh.evaluate("refreshPreviewApps()")
+            expect(fresh.locator(".window:has(.motion-studio)")).to_have_attribute("inert", "")
+            print("PASS  Revocation blocks the enrolled asset route and disables the open editor", flush=True)
         fresh.close()
         # Each fresh desktop probes its optional panel layout. The two
         # cross-account reads and the stale upload must fail in exactly this way.

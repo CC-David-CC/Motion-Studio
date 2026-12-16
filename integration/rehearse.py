@@ -96,7 +96,7 @@ def blend(folder, output, launcher, candidate=False):
                "accountCanaries": previous["accountCanaries"] + [APP]}
     if candidate:
         require("backgroundTools" not in previous, "Review existing WebOS tool registration")
-        profile.update(apps=previous["apps"] + [APP], backgroundTools=[TOOL])
+        profile = {**previous, "apps": previous["apps"] + [APP], "backgroundTools": [TOOL]}
     write(site, PROFILE, profile)
     require(load(site, PROFILE) == profile, "Viewer profile changed")
     current = catalog(load(site, CATALOG))
@@ -131,7 +131,8 @@ def blend(folder, output, launcher, candidate=False):
         "profileEntriesAfter": len(profile["apps"]),
         "unchangedCatalogEntries": len(original)-1,
         "previousPreviews": previous["accountCanaries"],
-        "previewAddition": APP,
+        "previewAddition": None if candidate else APP,
+        "audience": "signed-in" if candidate else "preview",
         "previousFilesBundle": original["files"]["bundleSHA256"],
         "proposedBundles": {key: current[key]["bundleSHA256"] for key in CHANGES},
         "proposedViewerFiles": {path: sha((site / path).read_bytes()) for path in paths},

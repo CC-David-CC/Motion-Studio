@@ -16,11 +16,10 @@ from snapshot import RELEASE, inventory, verify
 
 
 def apply_delta(directory, package):
-    for part, target in (("viewer", "site"), ("backend", "backend")):
-        for name, data in read_archive(package / (part + "-delta.tar")).items():
-            path = directory / target / name
-            path.parent.mkdir(parents=True, exist_ok=True)
-            path.write_bytes(data)
+    for name, data in read_archive(package / "viewer-delta.tar").items():
+        path = directory / "site" / name
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_bytes(data)
 
 
 def digests(root):
@@ -35,6 +34,22 @@ def smoke(build, base, inputs, package, output):
     output.mkdir(mode=0o700)
     with TemporaryDirectory(dir=output) as temp:
         temp = Path(temp)
+        def rejected(copy, snapshot, module, message):
+            try:
+                check(copy, snapshot, module)
+            except ValueError as failure:
+                assert message in str(failure), str(failure)
+            else:
+                raise AssertionError("Accepted invalid input " + message)
+        wrong = temp / RELEASE
+        wrong.write_bytes(b"{}")
+        rejected(package, temp, None, "viewer has changed")
+        rejected(package, base, wrong, "installed gateway differs")
+        broken = temp / "corrupt"
+        shutil.copytree(package, broken)
+        (broken / "viewer-delta.tar").write_bytes(b"incomplete")
+        rejected(broken, base, None, "Different artifact")
+        print("PASS  Rejected a stale release, unexpected gateway and corrupt archive", flush=True)
         # Restore the three committed branches using only their base objects and the handoff bundles.
         for name, path in REPOS.items():
             dest = temp / name
@@ -48,8 +63,8 @@ def smoke(build, base, inputs, package, output):
                 "--output", output / "backend", "--archive", temp / "baseline.tgz"], check=True)
         original, rebuilt = (digests(path / "backend") for path in (output, build))
         assert original.keys() == rebuilt.keys()
-        assert {str(k) for k in original if original[k] != rebuilt[k]} == {GATEWAY, "backend-release.json"}
-        print("PASS  Only the preview module and package receipt changed in the isolated backend", flush=True)
+        assert {str(k) for k in original if original[k] != rebuilt[k]} == {"backend-release.json"}
+        print("PASS  Every backend module and migration matches the previous source build", flush=True)
 
     # Start with byte-verified public metadata and only the assets this test needs.
     site = output / "site"
@@ -79,7 +94,7 @@ def smoke(build, base, inputs, package, output):
     for name in receipt["newViewerFiles"]:
         (site / name).unlink()
     assert digests(output) == before
-    print("PASS  Both rollback archives restored every staged base file byte for byte", flush=True)
+    print("PASS  The rollback archive restored every staged base file byte for byte", flush=True)
     apply_delta(output, package)
     assert digests(output) == applied
     # Keep the laboratory server's local source receipt in sync with its verified source package.

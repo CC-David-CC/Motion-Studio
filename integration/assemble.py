@@ -14,7 +14,8 @@ import sys
 
 APP = Path(__file__).resolve().parents[1]
 PARENTS = {
-    "release": "4d132562a761d10ccf106565481cb7ec0003f362",
+    "release": "606acebea3f984b77183b6495985ebc9f09691d0",
+    "windows": "4d132562a761d10ccf106565481cb7ec0003f362",
     "story": "b72817a8bd86ed61a6349afd2a690959bcbe2b21",
     "drawing": "adf56bf75254974644a5b395c6b39b79e71b66cb",
     "routing": "c71eaa981ed593c2a6162b0a94c1ed63dce1e1f4",
@@ -96,7 +97,7 @@ def desktop(host, candidate):
          ("accountFileContext:serverFileContext},kind,signal);",
           "accountFileContext:serverFileContext},kind,signal,id==='motion-studio'?':motion-studio':'');"))
     commit(folder, "active-system/app.js", "active-system/desktop-apps.js",
-           message="Launch Motion Studio for admitted accounts with signed text generation" if candidate else None)
+           message="Launch Motion Studio for signed-in accounts with signed text generation" if candidate else None)
     # Preserve the original pending-job keys for GPU Text and Image Studio.
     runtime = host / "platform/runtime"
     client = "active-system/assets/desktop/compute-client.mjs"
@@ -116,7 +117,7 @@ def integrate(host, pin, rehearsal, candidate):
     with (host / ".gitignore").open("a") as ignore:
         ignore.write("\n/apps/motion-studio/\n")
     files = [".gitignore", "component-sources.json", "platform/desktop", "platform/runtime", "scripts/build_viewer.mjs"]
-    if rehearsal:
+    if rehearsal and not candidate:
         # The 21 existing previews fill the slot limit. Permit one more only
         # when Motion Studio is present. All session/admission checks stay intact.
         path = "scripts/app_previews.py"
@@ -142,6 +143,9 @@ def integrate(host, pin, rehearsal, candidate):
           "  if (sourceApp==='files' && /[.]motion[.]json$/i.test(path)) return 'motion-studio';"))
     target = "let target = file.openWith ?? accountFileApp(file.path,kind,file.data);"
     edit(viewer / "account-app.mjs",
+         ("const appAvailable = id => host.desktop.appAvailable?.(id) ?? window.CODI_VIEWER_PROFILE?.apps.includes(id);",
+          "const appAvailable = id => !(guest && id==='motion-studio') && "
+          "(host.desktop.appAvailable?.(id) ?? window.CODI_VIEWER_PROFILE?.apps.includes(id));"),
          ("const appSpecificFileOpeners = new Set([", "const appSpecificFileOpeners = new Set(['motion-studio',"),
          (target, target + "\n      if (target==='motion-studio' && !appAvailable(target)) target='text';"))
     files.extend(["assembly/viewer/file-associations.mjs", "assembly/viewer/account-app.mjs"])
@@ -201,11 +205,13 @@ test('Files routes supported account formats"""))
          ("...additionalReceipts,", "...additionalReceipts,...(motionStudio?{motionStudio}:{}),"))
     if candidate:
         edit(host / "scripts/build_viewer.mjs",
+             ("flags['--motion-studio'] !== 'preview'", "flags['--motion-studio'] !== 'signed-in'"),
+             ("Expected account preview.", "Expected a signed-in release."),
              ("let motionStudio;", """const launcherIds=()=>apps.map(a=>a.id).filter(id=>!motionStudio || id!=='ffmpeg');
 const background=()=>motionStudio?{backgroundTools:['ffmpeg']}:{};
 let motionStudio;"""),
              ("apps:apps.map(a=>a.id),accountCanaries:motionStudio?['motion-studio']:[],guest:terminalEnabled",
-              "apps:launcherIds(),...background(),...(motionStudio?{accountCanaries:['motion-studio']}:{}),guest:terminalEnabled"),
+              "apps:launcherIds(),...background(),guest:terminalEnabled"),
              ("apps:apps.map(a=>a.id),qualification:", "apps:launcherIds(),...background(),qualification:"))
     commit(host, *files, message="Register Motion Studio, My Files routing and the shared FFmpeg tool" if candidate else None)
 
@@ -248,7 +254,7 @@ def assemble(webos, output, profile, offline, snapshot=None, candidate=False):
     integrate(host, pin, bool(snapshot), candidate)
     install(host / COMPONENT)
     sp.run(["node", "scripts/build_viewer.mjs", "--profile", "files-preview",
-            "--motion-studio", "preview", "--output", output / "site"], cwd=host, check=True)
+            "--motion-studio", "signed-in" if candidate else "preview", "--output", output / "site"], cwd=host, check=True)
     sp.run([sys.executable, "scripts/package_viewer_backend.py", "--pinned-components",
             "--output", output / "backend", "--archive", output / "backend.tgz"], cwd=host, check=True)
     (output / "source.json").write_text(json.dumps({"profile": profile, "parent": PARENTS[profile],
@@ -270,6 +276,6 @@ if __name__ == "__main__":
     parser.add_argument("--snapshot", type=Path, help="Also rehearse the full catalog using a local public snapshot")
     parser.add_argument("--candidate", action="store_true", help="Commit local WebOS integration branches for packaging")
     args = parser.parse_args()
-    if args.snapshot and args.profile not in ("release", "story", "drawing", "routing"):
+    if args.snapshot and args.profile not in ("release", "windows", "story", "drawing", "routing"):
         parser.error("A public snapshot requires the matching release overlay")
     assemble(args.webos.resolve(strict=True), args.output.absolute(), args.profile, args.offline, args.snapshot, args.candidate)

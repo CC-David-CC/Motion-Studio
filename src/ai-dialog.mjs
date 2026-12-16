@@ -153,7 +153,8 @@ export function aiDialog(root,host,plates,{signal,check,notify,dirty,keep,accept
           const cost=await client.quote();
           run.throwIfAborted();
           check();
-          notice.textContent=client.priceText(cost);
+          notice.textContent=cost.canSubmit ? client.priceText(cost) :
+            'KSU has paused AI generation. You can still edit a template, open a project and export a video.';
           allowed=cost.canSubmit && BigInt(cost.available)>=BigInt(cost.price);
         }
       } catch {

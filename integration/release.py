@@ -17,7 +17,7 @@ from assemble import COMPONENT, PARENTS, git, register_launcher
 from rehearse import APP, TOOL, CHANGES, catalog, load, require
 from snapshot import CATALOG, PROFILE, RECEIPT, RELEASE, inventory, sha, verify
 
-BASE = "a5bd38ad0697f8c5712ab403c895716bf3f66b7f3e0c9a449c429cb0f5dcfe71"
+BASE = "1a1797a42e4451e8e220664094bb6cd595cdfdfa2dfcc876f3e28595f1fcb155"
 CACHE = "assets/desktop/cache-manifest.json"
 BRIDGES = ("desktop-apps.js", "assets/desktop/compute-client.mjs")
 REPLACE = ("app.js", CATALOG, PROFILE, RECEIPT, CACHE, *BRIDGES)
@@ -164,9 +164,8 @@ def package(base, build, out):
     previous, profile = load(base, PROFILE), load(site, PROFILE)
     initial, updated = load(base, CATALOG), load(site, CATALOG)
     before, after = map(catalog, (initial, updated))
-    expected = {**previous, "apps": previous["apps"] + [APP], "backgroundTools": [TOOL],
-                "accountCanaries": previous["accountCanaries"] + [APP]}
-    require(profile == expected and len(profile["accountCanaries"]) == 22 and not profile["offlineCache"],
+    expected = {**previous, "apps": previous["apps"] + [APP], "backgroundTools": [TOOL]}
+    require(profile == expected and len(profile["accountCanaries"]) == 21 and not profile["offlineCache"],
             "Unexpected viewer access settings")
     require(updated == {**initial, "apps": [after["files"] if x["id"] == "files" else x for x in initial["apps"]]
                         + [after[APP], after[TOOL]]}, "Catalog order or settings changed")
@@ -212,18 +211,15 @@ def package(base, build, out):
 
     gateway = (build / "backend" / GATEWAY).read_bytes()
     original = blob(host, "HEAD^:scripts/" + GATEWAY)
-    require(gateway == blob(host, "HEAD:scripts/" + GATEWAY) and gateway == original.replace(
-        b"len(declared) > 21", b"len(declared) > 21 + int('motion-studio' in declared)") and gateway != original,
-        "Unexpected preview gateway change")
+    require(gateway == original == blob(host, "HEAD:scripts/" + GATEWAY), "Unexpected preview gateway change")
     rollback = out / "rollback"
     rollback.mkdir()
-    for dest, payload, module in [(out, changes, gateway), (rollback, originals, original)]:
-        archive(dest / "viewer-delta.tar", payload)
-        archive(dest / "backend-delta.tar", {GATEWAY: module})
+    archive(out / "viewer-delta.tar", changes)
+    archive(rollback / "viewer-delta.tar", originals)
     receipt = {
         "schema": "motion-studio-candidate/1", "previousRelease": BASE, "release": sha(changes[RELEASE]),
         "baseParent": info["parent"], "parent": heads["."], "components": selected, "counts": counts,
-        "gateway": {"previous": sha(original), "current": sha(gateway)},
+        "audience": "signed-in", "gatewaySHA256": sha(gateway),
         "previews": {"previous": previous["accountCanaries"], "current": profile["accountCanaries"]},
         "replacedViewerFiles": sorted(originals), "newViewerFiles": additions,
         "artifacts": {p.relative_to(out).as_posix(): record(p.read_bytes()) for p in sorted(out.rglob("*")) if p.is_file()}}

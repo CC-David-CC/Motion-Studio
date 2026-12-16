@@ -45,7 +45,8 @@ def migrate(backend, root, env, origin, profile, compute):
     ledger = scripts("migrations/ledger/postgres")
     files = scripts("migrations/storage/postgres")
     counts = {"template": (17, 11, 58), "base": (17, 11, 62),
-              "routing": (18, 12, 62), "drawing": (18, 12, 62), "story": (18, 12, 62), "release": (18, 12, 62)}
+              "routing": (18, 12, 62), "drawing": (18, 12, 62), "story": (18, 12, 62),
+              "windows": (18, 12, 62), "release": (18, 12, 62)}
     if tuple(len(group) for group in (accounts, ledger, files)) != counts[profile]:
         raise ValueError("Review the pinned migration set and dependencies before testing")
     # Accounts 005 binds an initial operator. This synthetic row has no usable password.
@@ -74,16 +75,17 @@ def migrate(backend, root, env, origin, profile, compute):
 
 
 @contextmanager
-def lab(build, *, compute=False, live_key=None):
+def lab(build, *, compute=False, live_key=None, paused=False):
     if os.geteuid() == 0:
         raise RuntimeError("Run the local tests as a non-root user")
     backend = build / "backend"
     profile = json.loads((build / "site/viewer-profile.json").read_bytes())
     report = build / "review/rehearsal.json"
     previous = json.loads(report.read_text())["previousPreviews"] if report.exists() else []
-    previews = previous + ["motion-studio"]
+    released = report.exists() and json.loads(report.read_text()).get("audience") == "signed-in"
+    previews = previous if released else previous + ["motion-studio"]
     if profile.get("accountCanaries") != previews or profile.get("offlineCache") is not False:
-        raise ValueError("Use the account-gated preview build")
+        raise ValueError("Use the expected profile and preview list")
     os.umask(0o077)
     with tempfile.TemporaryDirectory(prefix="motion-lab-", dir="/tmp") as temp:
         root = Path(temp)
@@ -101,7 +103,8 @@ def lab(build, *, compute=False, live_key=None):
             if live_key:
                 # Private one-run key. Never put it in a browser environment or in the viewer.
                 (root / "fixture-key").write_text(live_key)
-            env.update(WEBOS_LEDGER="1", WEBOS_GPU_BILLING="enabled", WEBOS_TEXT_RENDER_COMMAND=str(worker))
+            env.update(WEBOS_LEDGER="1", WEBOS_GPU_BILLING="paused" if paused else "enabled",
+                       WEBOS_TEXT_RENDER_COMMAND=str(worker))
         (root / "services").write_text("".join(
             f"[demo_{role}]\nhost={temp}\nport=5443\ndbname=postgres\nuser=demo_{role}\n"
             for role in roles))

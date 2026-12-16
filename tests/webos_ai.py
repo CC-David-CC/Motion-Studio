@@ -9,7 +9,7 @@ from urllib.parse import urlsplit
 
 from playwright.sync_api import expect, sync_playwright
 from lab import lab
-from qualify import admit, button, export, field, launch, login, my_files_save, read, verify
+from qualify import admit, button, export, field, launch, login, my_files_save, read, signed_release, verify
 
 ROOT = Path(__file__).resolve().parents[1]
 BRIEF = "Sun Path: explain solar power charging a battery. Use gold and a gentle reveal."
@@ -30,7 +30,7 @@ def charges(db):
         ORDER BY r.submitted_at""").fetchall()
 
 
-def run(page, origin, db, root, out, live):
+def run(page, origin, db, root, out, live, paused=False):
     requests, errors, submitted = [], [], []
     def intercept(route):
         req = route.request
@@ -62,6 +62,18 @@ def run(page, origin, db, root, out, live):
     page.evaluate("k=>sessionStorage.setItem(k,'unrelated-job')", pending)
     button(app, "Create with AI").click()
     button(ai, "Solar").click()
+    if paused:
+        expect(ai.locator("[data-notice]")).to_contain_text("paused")
+        expect(button(ai, "Generate")).to_be_disabled()
+        page.screenshot(path=out / "paused.png")
+        button(ai, "Cancel").click()
+        field(app, "Headline").fill("Manual editing still works")
+        button(app, "Save to My Files").click()
+        expect(app).to_have_attribute("aria-busy", "false")
+        assert read(page, "Documents/original.motion.json")["doc"]["headline"] == "Manual editing still works"
+        assert not submitted and not charges(db) and not errors
+        print("PASS  Paused GPU Text blocks submissions and charges while manual editing and saving work", flush=True)
+        return
     expect(ai.locator("[data-notice]")).to_contain_text("Insufficient balance")
     expect(button(ai, "Generate")).to_be_disabled()
     assert not charges(db)
@@ -166,11 +178,20 @@ def run(page, origin, db, root, out, live):
             assert read(page, PROJECT) == saved
             expect(field(app, "Headline")).to_have_value(project["headline"])
         assert len(charges(db)) == 3 and balance() == initial-2
-        db.execute("DELETE FROM webos_files.app_preview WHERE app='motion-studio' AND subject=%s", (owner,))
-        page.evaluate("refreshPreviewApps()")
-        expect(ai).to_be_hidden()
-        expect(page.locator(".window:has(.motion-studio)")).to_have_attribute("inert","")
-        print("PASS  Revoking preview admission dismisses the active AI dialog", flush=True)
+        if signed_release(page):
+            button(ai, "Cancel").click()
+            expect(ai).to_be_hidden()
+            button(page, "Session: studio").click()
+            button(page, "Sign out").click()
+            expect(page.locator(".motion-studio")).to_have_count(0)
+            expect(button(page, "Session: Anon")).to_be_visible()
+            print("PASS  Signing out closes the editor", flush=True)
+        else:
+            db.execute("DELETE FROM webos_files.app_preview WHERE app='motion-studio' AND subject=%s", (owner,))
+            page.evaluate("refreshPreviewApps()")
+            expect(ai).to_be_hidden()
+            expect(page.locator(".window:has(.motion-studio)")).to_have_attribute("inert","")
+            print("PASS  Revoking preview admission dismisses the active AI dialog", flush=True)
         print("PASS  Resume without resubmission, release on worker failure, invalid answer keeps draft", flush=True)
     assert not errors, errors
 
@@ -181,7 +202,9 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("build",type=Path)
     parser.add_argument("--out",type=Path,default=Path("artifacts/webos-ai"))
-    parser.add_argument("--live",action="store_true",help="One paid synthetic test using a key from stdin")
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument("--paused", action="store_true", help="Test the paused GPU service policy")
+    mode.add_argument("--live",action="store_true",help="One paid synthetic test using a key from stdin")
     args = parser.parse_args()
     build = args.build.resolve(strict=True)
     out = args.out.resolve()
@@ -190,12 +213,12 @@ if __name__ == "__main__":
     key = sys.stdin.read().strip() if args.live else None
     if args.live and not key:
         parser.error("Provide a test key via stdin")
-    with lab(build,compute=True,live_key=key) as (origin,db,root), sync_playwright() as pw:
+    with lab(build,compute=True,live_key=key,paused=args.paused) as (origin,db,root), sync_playwright() as pw:
         browser = pw.chromium.launch()
         page = browser.new_page(viewport={"width":1370,"height":850})
         page.set_default_timeout(9000)
         try:
-            run(page,origin,db,root,out,args.live)
+            run(page,origin,db,root,out,args.live,args.paused)
         except Exception:
             page.screenshot(path=out / "failure.png")
             raise
