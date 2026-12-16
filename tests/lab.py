@@ -75,7 +75,7 @@ def migrate(backend, root, env, origin, profile, compute):
 
 
 @contextmanager
-def lab(build, *, compute=False, live_key=None, paused=False):
+def lab(build, *, compute=False, live_key=None, paused=False, adapter=None):
     if os.geteuid() == 0:
         raise RuntimeError("Run the local tests as a non-root user")
     backend = build / "backend"
@@ -104,7 +104,7 @@ def lab(build, *, compute=False, live_key=None, paused=False):
                 # Private one-run key. Never put it in a browser environment or in the viewer.
                 (root / "fixture-key").write_text(live_key)
             env.update(WEBOS_LEDGER="1", WEBOS_GPU_BILLING="paused" if paused else "enabled",
-                       WEBOS_TEXT_RENDER_COMMAND=str(worker))
+                       WEBOS_TEXT_RENDER_COMMAND=str(adapter or worker))
         (root / "services").write_text("".join(
             f"[demo_{role}]\nhost={temp}\nport=5443\ndbname=postgres\nuser=demo_{role}\n"
             for role in roles))

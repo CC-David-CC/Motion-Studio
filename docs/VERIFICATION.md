@@ -1,6 +1,6 @@
 # Verification
 
-These are results from the December 15, 2026 local test runs. They describe the checked revisions and machines. A future KSU release can change independently.
+These are results from local testing on December 15 and 16, 2026. They describe the checked revisions and machines. A future KSU release can change independently.
 
 ## What passed
 
@@ -15,8 +15,9 @@ These are results from the December 15, 2026 local test runs. They describe the 
 | Cross-machine | The ten individual movies from the same projects matched byte for byte on two Linux hosts running the same Chromium build, including the portable edition. ZIP timestamps can differ. Another export in a different browser configuration had small pixel changes. Its 150 frames passed, with a maximum frame mean RGB difference of 1.880. |
 | WebOS | Fresh registrations, admission checks, signed My Files create/update, relaunch, double-click window reuse, custom images, stale save recovery, account separation and mobile layout. The shared FFmpeg worker loaded only for MP4. No render or upload command ran during encoding. |
 | Create with AI | Prompt, desktop and phone controls, changing the prompt without another submission, regeneration, duplicate clicks, cancel, invalid output, timeout and an unavailable model. Unapplied JSON and unsaved work remain protected. |
+| WebOS release archives | The package test replays the viewer update and verifies the unchanged preview gateway on local base files, hashes the staged files, restores the previous bytes and reapplies the update. Browser tests then run against the extracted update. [Coverage and limits](RELEASE.md) |
 | Signed generation | Empty balance, test grant, quote, submission, recovery, replay of the same ID, one matching Ledger charge, failed-worker release, invalid output, independent save and preview revocation. |
-| Catalog rehearsal | The Files bundle reproduced against the sampled published hash before integration. The check preserved 178 other catalog entries, the original 180 profile IDs and 21 preview entries. The proposed editor and tool bring the profile to 182 IDs. Only Motion Studio needs an extra preview slot. |
+| Catalog rehearsal | The Files bundle reproduced against the sampled published hash before integration. The check preserved 178 other catalog entries, the original 180 profile IDs and 21 preview entries. The initial rehearsal listed 182 IDs. The release candidate has 181 launcher IDs and a separate shared FFmpeg tool. The signed-in release uses no additional preview slot. |
 | Restricted preview | The upstream gateway accepted 21 previews and rejected 22. The proposed fixture accepted the additional Motion Studio slot. Revocation blocked the protected asset and disabled the open window after refreshing preview state. |
 | WebOS movies | Each local qualification run generated an additional 970 × 250 movie. All 150 frames in each passed against the standalone Cardboard reference. The maximum frame mean RGB difference was 1.956. |
 
@@ -97,13 +98,18 @@ Two earlier synthetic, metered copywriting checks used `https://api.ksu.codes/v1
 | WebOS base parent | `c96c53fcc598594715e8d210d7c1cc4779b92377` |
 | Earlier routing overlay | `c71eaa981ed593c2a6162b0a94c1ed63dce1e1f4` |
 | Drawing overlay parent | `adf56bf75254974644a5b395c6b39b79e71b66cb` |
-| [WebOS overlay parent](https://github.com/CC-David-CC/WebOS/tree/b72817a8bd86ed61a6349afd2a690959bcbe2b21) | `b72817a8bd86ed61a6349afd2a690959bcbe2b21` |
+| [Release overlay parent](https://github.com/CC-David-CC/WebOS/tree/606acebea3f984b77183b6495985ebc9f09691d0) | `606acebea3f984b77183b6495985ebc9f09691d0` |
+| Drawing windows parent | `4d132562a761d10ccf106565481cb7ec0003f362` |
+| [Story recovery parent](https://github.com/CC-David-CC/WebOS/tree/b72817a8bd86ed61a6349afd2a690959bcbe2b21) | `b72817a8bd86ed61a6349afd2a690959bcbe2b21` |
 | Runtime at overlay | `9226c283a74fc5f3182cfcaf164640ff93d014c8` |
 | Storage at overlay | `4cf3ca44b4ceb3a8c62488c80420e91d4825e1f5` |
-| Desktop at overlay | `d9d9a329613d0c0dba3847657e3b0350e76d522b` |
+| Desktop for the release candidate | `64bcffa0ce0e86c4c9a4d902594601a98a25f63b` |
+| Desktop at story recovery | `d9d9a329613d0c0dba3847657e3b0350e76d522b` |
 | Files at overlay | `394ddf04577fab27c8bb328e9804066ddcd74330` |
 | Shared WebOS FFmpeg engine | `f076ef7e2a765721c9e858bf6c737f0d0c5391bb` |
-| Public viewer-release.json SHA-256 | `6fd134cc9e20818523e7713c01d93c326dd769dc442a404fe91807039ed461b1` |
+| Candidate base viewer-release.json SHA-256 | `1a1797a42e4451e8e220664094bb6cd595cdfdfa2dfcc876f3e28595f1fcb155` |
+| Drawing windows snapshot SHA-256 | `a5bd38ad0697f8c5712ab403c895716bf3f66b7f3e0c9a449c429cb0f5dcfe71` |
+| Story recovery snapshot SHA-256 | `6fd134cc9e20818523e7713c01d93c326dd769dc442a404fe91807039ed461b1` |
 | Earlier drawing snapshot SHA-256 | `64bb5a7f2ef53be788a69df6a870dcdda523a44d7115af1ec38c748a9e43d571` |
 | Earlier routing snapshot SHA-256 | `dbfe6eacb8c07ad9c49bdff61d3728c7490a93e365c14187df8fcdc147c211e0` |
 | FFmpeg WebAssembly core SHA-256 | `9f57947a5bd530d8f00c5b3f2cb2a3492faa7e5d823315342d6a8656d0a6b7b7` |

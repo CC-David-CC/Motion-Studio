@@ -2,13 +2,13 @@
 
 Motion Studio is a file-backed API 2 editor. Its launcher is **Applications → Animation & Video → Motion Studio**. The integration follows the [WebOS app template](https://github.com/CC-David-CC/general-webos-app-templates/tree/59b5b4d28dee5ca56870f86995040bb46e2457f351fb8ca9e1abcdb8b2d8c062). The app ID is `motion-studio` and the component path is `apps/motion-studio`. The source is an independent SHA-256 Git repository.
 
-**Local preview only.** The helper scripts have no deploy command. They create disposable copies, a private viewer build and a local backend package. The full-catalog rehearsal carries only the subset of browser assets needed by the tests. Never replace a site, launcher catalog or live backend with a fixture directory.
+**The [release candidate workflow](RELEASE.md) prepares a private update and rollback package.** The scripts have no deployment command. Both the working preview and the browser test directory have partial asset inventories. Never copy those directories over a live viewer or backend.
 
 ## Interface with the desktop
 
 | Responsibility | Contract |
 | --- | --- |
-| Launcher | Signed-in account, visible after preview admission. Guests can use the independent offline edition. FFmpeg is a background tool. |
+| Launcher | Available to all signed-in accounts in the release build. The isolated preview also tests enrollment. Guests can use the independent offline edition. FFmpeg is a background tool. |
 | Window | `mount(host)` returns the view, lifecycle and cleanup functions. Closing a dirty document asks before discard. Disposal stops work, closes the worker, revokes download URLs and releases listeners. |
 | Files | A version 1 UTF-8 `.motion.json` is the entire project. The signed Files service owns identity, revision history, storage limits and the account namespace. No Motion Studio database, media directory or service is required. |
 | Open | Double-click a project in My Files or use **Open → Open from My Files**. A second open focuses the existing document. An existing Text Editor route remains available. Regular JSON keeps its previous association. |
@@ -27,7 +27,7 @@ The desktop grants Motion Studio the existing **text** compute client. GPU Text 
 
 The existing PostgreSQL queue owns job IDs and temporarily stores inputs or results. Ledger owns the hold and settlement. A worker failure releases the hold. A successful text response can be billed even if the editor rejects its contents. The worker's output can only supply short text and approved template, palette, motion and easing choices. The browser assembles the project. Only an explicit save writes a project to My Files. There is no new persistent Motion Studio database or prompt archive.
 
-For a future release, verify that the existing WebOS text worker is configured, credit billing is enabled, and the signed queue can quote and settle LLM requests. The deployment uses the operator's WebOS compute configuration. Keep developer API keys, local AI bridges, synthetic grants and test workers out of it. A paused service, insufficient balance or a missing worker leaves the manual editor usable.
+For every release, verify that the existing WebOS text worker is configured, credit billing is enabled, and the signed queue can quote and settle LLM requests. The deployment uses the operator's WebOS compute configuration. Keep developer API keys, local AI bridges, synthetic grants and test workers out of it. A paused service, insufficient balance or a missing worker leaves the manual editor usable.
 
 ## Reproduce a disposable preview
 
@@ -49,7 +49,7 @@ python -B tests/webos_ai.py .lab/preview --out artifacts/webos-ai
 - Choose new source and build directories for each preparation or assembly. The scripts refuse to replace an existing directory. Preparation reads the pinned upstream WebOS parent and fetches the selected workspaces, gateway and tool inputs from their GitHub repositories.
 - If an initialized checkout already contains the pinned objects, pass it directly in place of `.lab/sources`. Alternatively use `--cache /path/to/WebOS` with the preparation script. Shared clones depend on their original object stores.
 - With the Git objects and npm cache available, `--offline` on preparation restricts it to the supplied caches. On assembly it restricts npm to its cache. Install Python, the pinned dependencies and both Playwright browser versions before disconnecting.
-- Both scripts default to `--profile release`, the tested overlay parent. Use `--profile template` on both for the original template baseline or `--profile base` for the earlier release parent. Use `--profile routing` or `--profile drawing` to reproduce earlier overlays in the pin table. Each creates a development-only `files-preview` viewer.
+- Both scripts default to `--profile release`, the tested overlay parent. Use `--profile template` on both for the original template baseline or `--profile base` for the earlier release parent. Use `--profile routing`, `--profile drawing`, `--profile story` or `--profile windows` to reproduce earlier overlays in the pin table. Each creates a development-only `files-preview` viewer.
 - The test creates a loopback gateway, a temporary issuer and a PostgreSQL cluster accessible over a private Unix socket. It creates synthetic accounts, restricts admission to the fixture and removes the temporary identity, session and database state on exit. Test evidence is kept in the selected output folder.
 
 The [AI qualification](../tests/webos_ai.py) adds a private compute queue with separate PostgreSQL roles, a synthetic treasury and a deterministic text worker for the test. It needs Node, FFmpeg and FFprobe on PATH or the same FFmpeg variables as the browser tests. No regular qualification command makes a paid call. [Opt-in live tests](VERIFICATION.md#live-api-boundary) exercise the same interface with a real KSU model.
@@ -82,16 +82,16 @@ Only the first command reads the site. It uses public HTTPS GETs without login. 
 
 The rehearsal first reproduces the published Files bundle and verifies the unmodified desktop and compute client against the viewer hashes. It changes the launcher in the shipped desktop copy, preserving menu additions from earlier releases. It replaces the Files entry and adds the editor and background tool. It retains unrelated catalog entries, the prior preview list and the other viewer profile settings. KSU's full application payloads are unnecessary for this scoped check.
 
-**Preview capacity matters.** The sampled viewer had all 21 preview slots in use. The matching `scripts/app_previews.py` rejects a 22nd entry. In the snapshot rehearsal only, the disposable parent accepts one additional entry if Motion Studio is included. The tests verify the old list, the new list and rejection of mismatched, cached, duplicate or unrelated expanded profiles. The proposed extra slot needs operator review for a future deployment. Do not remove an existing preview to make room.
+**Preview capacity matters.** The sampled viewer had all 21 preview slots in use. The matching `scripts/app_previews.py` rejects a 22nd entry. The restricted test gateway accepts one additional entry if Motion Studio is included. The tests verify the old list, the new list and rejection of mismatched, cached, duplicate or unrelated expanded profiles. The signed-in release keeps the original gateway and uses no extra slot. Do not remove an existing preview to make room.
 
-Inspect `.lab/rehearsal/review/` for `rehearsal.json`, `desktop.patch`, `runtime.patch` and `webos.patch`. They describe the local experiment, changed bundle hashes, base hashes and source changes. The patches refer to private fixture commits. For a release, rebuild and repin in the maintained repositories.
+Inspect `.lab/rehearsal/review/` for `rehearsal.json`, `desktop.patch`, `runtime.patch` and `webos.patch`. A normal rehearsal uses temporary fixture commits. The separate [candidate workflow](RELEASE.md) records local integration branches, puts FFmpeg in the background tool list, packages only the release changes and tests their archived contents.
 
 ## Before any future release
 
 1. Obtain separate deployment approval. Capture the current viewer, backend, profile, cache state, immutable source pins and the prior set of preview grants. Recheck the effective release overlays, preview limit, Files association rules and availability of the shared FFmpeg tool.
-2. Review the Desktop registration, scoped pending-job change in the runtime, new component lock, Files changes and any required preview slot change. Build the maintained full release with the reviewed Desktop and app commits. Preserve existing apps, overlays, protected routes, unrelated preview IDs, guest behavior, cache policy and file associations. Produce new viewer and backend receipts, matching inventories and checksums.
+2. Review the Desktop registration, scoped pending-job change in the runtime, new component lock, Files changes and any required preview slot change. Review the candidate source branches and confirm the matching commits are available to the release operators. Stage the update against the verified full viewer. Preserve existing apps, overlays, protected routes, unrelated preview IDs, guest behavior, cache policy and file associations. Produce new viewer and backend receipts, matching inventories and checksums.
 3. Review the [third-party notices](../legal/NOTICE.txt), upstream build recipe and corresponding source distribution for the FFmpeg and x264 binaries before distributing them. The repository contains a dependency lock and build recipe. Compiled engine binaries are local build outputs.
-4. Coordinate `accountCanaries` with `WEBOS_ACCOUNT_CANARIES`, the online-only viewer profile and admission for explicitly approved immutable account subjects. Test guest, unenrolled, enrolled and revoked states in staging. No app-specific schema change or account migration is needed for Motion Studio.
+4. Keep the existing `accountCanaries` aligned with `WEBOS_ACCOUNT_CANARIES`. Check that guests cannot launch Motion Studio or submit a job and signed-in accounts can open the editor. No app-specific schema change or account migration is needed for Motion Studio.
 5. Check the complete deployed browser matrix, quotas, worker startup, project recovery, the seven sizes and export cancellation on the intended devices. Verify quoted credit, single settlement, recovery and account isolation for text jobs. Observe startup, denied operations, save conflicts and browser memory. Keep document content, file paths, access tokens and account credentials out of diagnostics.
 
 ## Rollback

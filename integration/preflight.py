@@ -1,11 +1,12 @@
 """Check the private candidate and its exact rollback offline. All inputs are read-only."""
 import argparse
 import hashlib
+import io
 import json
 from pathlib import Path
 import tarfile
 
-from release import BASE, CACHE, BRIDGES, GATEWAY, REPLACE, REPOS, record
+from release import BASE, CACHE, BRIDGES, GATEWAY, REPLACE, REPOS, SOURCES, record
 from rehearse import APP, TOOL, CHANGES, catalog, require
 from snapshot import CATALOG, PROFILE, RECEIPT, RELEASE, inventory, sha, verify
 
@@ -37,7 +38,7 @@ def check(folder, snapshot, gateway=None, full=False):
     require(receipt["schema"] == "motion-studio-candidate/1", "Unknown update")
     require(sha((snapshot / RELEASE).read_bytes()) == receipt["previousRelease"] == BASE,
             "The viewer has changed since qualification")
-    expected = {"viewer-delta.tar", "rollback/viewer-delta.tar"}
+    expected = {"viewer-delta.tar", "rollback/viewer-delta.tar", "sources/render-text"}
     expected.update(f"sources/{repo}.bundle" for repo in REPOS)
     require(receipt["artifacts"].keys() == expected, "Incomplete package inventory")
     for name in expected:
@@ -75,7 +76,16 @@ def check(folder, snapshot, gateway=None, full=False):
     before, after = (catalog(json.loads(doc[CATALOG])) for doc in (old, new))
     require(list(after) == [*before, APP, TOOL] and all(before[k] == after[k] for k in before if k != "files"),
             "Other catalog entries changed")
-    added = set()
+    added = {SOURCES}
+    legal = Path(__file__).resolve().parents[1] / "legal"
+    with tarfile.open(fileobj=io.BytesIO(new[SOURCES]), mode="r:") as archive:
+        wanted = {name: sha((legal / name).read_bytes())
+                  for name in ("NOTICE.txt", "GPL-2.txt", "encoder-sources.json")}
+        wanted.update({row["file"]: row["sha256"] for row in json.loads((legal / "encoder-sources.json").read_bytes())})
+        require(sorted(archive.getnames()) == sorted([*wanted, "README.txt"]) and
+                all(item.isfile() for item in archive), "Unexpected encoder source inventory")
+        for name, digest in wanted.items():
+            require(sha(archive.extractfile(name).read()) == digest, "Encoder source mismatch " + name)
     for key in CHANGES:
         entry = after[key]
         require(entry["path"] == f"assets/desktop/apps/{key}/{entry['bundleSHA256']}/index.mjs", "Invalid bundle")
@@ -97,7 +107,7 @@ def check(folder, snapshot, gateway=None, full=False):
     if gateway:
         require(sha(gateway.read_bytes()) == receipt["gatewaySHA256"], "The installed gateway differs")
     print(f"PASS  {len(rows)-len(REPLACE):,} unmodified inventory records, {len(REPLACE)} replacements, "
-          f"{len(added)} added assets and no backend update")
+          f"{len(added)} added assets and unchanged preview gateway")
     return receipt
 
 

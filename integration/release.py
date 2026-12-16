@@ -25,6 +25,8 @@ GATEWAY = "app_previews.py"
 REPOS = {"webos": ".", "desktop": "platform/desktop", "runtime": "platform/runtime"}
 ENGINE = "engines/ffmpeg"
 BRANCH = "webos/motion-studio"
+SOURCES = "notices/ffmpeg-core-0.12.10-sources.tar"
+ROOT = Path(__file__).resolve().parents[1]
 
 
 def encode(value):
@@ -126,7 +128,31 @@ def source_updates(host, build, base_build, fixture):
     base_build["sourceInputs"] = [{"path": k, "sha256": v} for k, v in sorted(inputs.items())]
     return delta
 
-def package(base, build, out):
+def encoder_archive(directory):
+    legal = ROOT / "legal"
+    files = {name: (legal / name).read_bytes()
+             for name in ("NOTICE.txt", "GPL-2.txt", "encoder-sources.json")}
+    files["README.txt"] = (
+        "FFmpeg WebAssembly core 0.12.10 and codec source distribution\n"
+        "Extract ffmpegwasm-ffmpeg.wasm.tar.gz for the build scripts and Dockerfile.\n"
+        "The other archives contain sources selected by that recipe. See each project's\n"
+        "license and encoder-sources.json for the URLs, revisions and SHA-256 hashes.\n"
+        "Some upstream revisions are branches. Use the bundled snapshots for those.\n"
+    ).encode()
+    for row in json.loads(files["encoder-sources.json"]):
+        name = row["file"]
+        require(Path(name).name == name and name.endswith(".tar.gz") and name not in files,
+                "Invalid encoder source name")
+        data = (directory / name).read_bytes()
+        require(sha(data) == row["sha256"], "Encoder source differs " + name)
+        files[name] = data
+    with TemporaryDirectory() as tmp:
+        path = Path(tmp) / "sources.tar"
+        archive(path, files)
+        return path.read_bytes()
+
+
+def package(base, build, out, codecs):
     raw = (base / RELEASE).read_bytes()
     require(sha(raw) == BASE, "Different public release. Review and retest before packaging.")
     old = json.loads(raw)
@@ -154,6 +180,7 @@ def package(base, build, out):
     source = out / "sources"
     source.mkdir()
     heads = source_chain(host, old, pins, source)
+    (source / "render-text").write_bytes((ROOT / "integration/render-text").read_bytes())
     base_build, fixture = load(base, RECEIPT), load(site, RECEIPT)
     require(fixture["developmentOnly"] and fixture["profile"] == "files-preview" and
             not base_build.get("developmentOnly") and old["appOverlays"] == base_build["appOverlays"],
@@ -201,6 +228,8 @@ def package(base, build, out):
     old["lockedSources"][COMPONENT] = pins[COMPONENT]
     changes[RECEIPT] = encode(base_build)
     manifest = {entry["path"]: entry for entry in old["files"]}
+    require(SOURCES not in manifest, "Review existing encoder archive before publishing")
+    changes[SOURCES] = encoder_archive(codecs)
     manifest.update({name: {"path": name, **record(data)} for name, data in changes.items()})
     old["files"] = [manifest[name] for name in sorted(manifest)]
     verify_release(old)
@@ -233,5 +262,6 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     for key in ("snapshot", "build", "out"):
         parser.add_argument(key, type=Path)
+    parser.add_argument("--encoder-sources", type=Path, default=ROOT / ".lab/production/codec")
     args = parser.parse_args()
-    package(args.snapshot.resolve(strict=True), args.build.resolve(strict=True), args.out.absolute())
+    package(args.snapshot.resolve(strict=True), args.build.resolve(strict=True), args.out.absolute(), args.encoder_sources.resolve(strict=True))

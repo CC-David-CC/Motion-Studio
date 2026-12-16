@@ -101,6 +101,7 @@ The first command needs network access once. `npm test` includes offline simulat
 - [Media import](src/media.mjs) accepts still PNG, JPEG and WebP up to 10 MiB and 16 megapixels, with a maximum side of 8,192 pixels. The project embeds a WebP copy up to 1,280 pixels on the long side. Project files are limited to 2 MiB.
 - [Exports](src/export.mjs) and [pixel packing](src/pixels.mjs) produce the media. [Downloads](src/downloads.mjs) handles progress, cancellation and ZIPs.
 - [WebOS entry](src/index.mjs) and [Files adapter](src/files.mjs) implement window lifecycle and revision-aware saves. [Local adapter](src/demo.mjs) starts the same editor without a desktop.
+- [Prepare and verify the WebOS update](docs/RELEASE.md) covers the archived release changes, staging and rollback. The web app and the production update have separate build procedures.
 - [WebOS assembly](integration/assemble.py) and [qualification](tests/qualify.py) use the file-backed application pattern from [general-webos-app-templates](https://github.com/CC-David-CC/general-webos-app-templates).
 
 The Cardboard Studio plates originated in the local Playanimation project. Their [Blender generator](artwork/pavilion.py) and [WebP preparation script](artwork/encode.mjs) are included for rebuilding the artwork. Ordinary builds use the committed WebPs. Motion Studio uses native browser timing and canvas drawing. The separate GSAP and HyperFrames playground remains independent.

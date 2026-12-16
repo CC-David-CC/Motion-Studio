@@ -78,6 +78,7 @@ def login(page, origin, username, password, register=True):
 
 
 def signed_release(page):
+    page.wait_for_function("!!window.CODI_VIEWER_PROFILE")
     return page.evaluate("!window.CODI_VIEWER_PROFILE.accountCanaries.includes('motion-studio')")
 
 

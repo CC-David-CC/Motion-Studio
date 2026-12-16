@@ -1,0 +1,58 @@
+#!/usr/bin/python3 -I
+"""Run a bounded text job on the same private Qwen worker as WebOS AI Chat.
+
+Launched only by the existing WebOS coordinator after account admission and a
+credit hold. There is no HTTP listener, API key, user-provided endpoint or retry.
+"""
+import json
+import sys
+from urllib.error import HTTPError, URLError
+from urllib.request import HTTPRedirectHandler, ProxyHandler, Request, build_opener
+
+
+class NoRedirects(HTTPRedirectHandler):
+    def redirect_request(self, *args):
+        return None
+
+
+def main():
+    raw = sys.stdin.buffer.read(32769)
+    if len(raw) > 32768:
+        return 1
+    data = json.loads(raw)
+    if not isinstance(data, dict) or set(data) != {"prompt"}:
+        return 1
+    text = data["prompt"]
+    if not isinstance(text, str) or not (1 <= len(text.strip()) <= len(text) <= 3000):
+        return 1
+    body = {
+        "model": "qwen4-xfast", "messages": [{"role": "user", "content": text}],
+        "max_tokens": 300, "stream": False, "temperature": 0.3, "reasoning_effort": "none",
+        "chat_template_kwargs": {"enable_thinking": False},
+    }
+    request = Request("http://127.0.0.1:28149/v1/chat/completions",
+                      data=json.dumps(body).encode(), headers={"Content-Type": "application/json"})
+    try:
+        with build_opener(ProxyHandler({}), NoRedirects()).open(request, timeout=95) as response:
+            raw = response.read(65537)
+    except HTTPError:
+        return 1
+    except (URLError, OSError):
+        return 255
+    if len(raw) > 65536:
+        return 1
+    reply = json.loads(raw)["choices"][0]["message"]["content"]
+    if not isinstance(reply, str) or not reply.strip():
+        return 1
+    encoded = json.dumps({"text": reply}, ensure_ascii=False).encode()
+    if len(encoded) > 65536:
+        return 1
+    sys.stdout.buffer.write(encoded)
+    return 0
+
+
+if __name__ == "__main__":
+    try:
+        sys.exit(main())
+    except (ValueError, TypeError, IndexError, KeyError, OSError):
+        sys.exit(1)

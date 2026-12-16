@@ -49,6 +49,12 @@ def run(page, origin, db, root, out, live, paused=False):
     page.route("**/*", intercept)
     page.on("pageerror", lambda error: errors.append(str(error)[:120]))
     page.add_init_script(node("import {capturePixels} from './tests/frames.mjs';console.log('('+capturePixels+')()')"))
+    # Unsigned requests to the gateway cannot create jobs or reserve credit.
+    denied = page.request.post(origin + "/gateway/use", data={"operation": "text-render",
+                               "resource": "gpu-text", "prompt": "Unsigned test"})
+    assert denied.status in (400, 401, 403, 415), denied.status
+    assert not charges(db)
+    print("PASS  Unsigned request denied before queue or Ledger activity", flush=True)
     login(page, origin, "studio", secrets.token_urlsafe(18))
     admit(page, db, "studio")
     app = launch(page)
@@ -111,7 +117,8 @@ def run(page, origin, db, root, out, live, paused=False):
     page.screenshot(path=out / "generated.png")
     print("PASS  One signed text request, one matching charge, isolated pending IDs", flush=True)
     if live:
-        usage = json.loads((root / "usage.json").read_text())
+        usage = (json.loads((root / "usage.json").read_text()) if live == "api"
+                 else {"transport": "installed WebOS text adapter", "ledgerCharges": 1})
         (out / "usage.json").write_text(json.dumps(usage))
         print("PASS  Live worker", usage, flush=True)
     else:
@@ -203,6 +210,7 @@ if __name__ == "__main__":
     parser.add_argument("build",type=Path)
     parser.add_argument("--out",type=Path,default=Path("artifacts/webos-ai"))
     mode = parser.add_mutually_exclusive_group()
+    mode.add_argument("--adapter", type=Path, help="Exercise a trusted WebOS text worker with one synthetic brief")
     mode.add_argument("--paused", action="store_true", help="Test the paused GPU service policy")
     mode.add_argument("--live",action="store_true",help="One paid synthetic test using a key from stdin")
     args = parser.parse_args()
@@ -213,12 +221,13 @@ if __name__ == "__main__":
     key = sys.stdin.read().strip() if args.live else None
     if args.live and not key:
         parser.error("Provide a test key via stdin")
-    with lab(build,compute=True,live_key=key,paused=args.paused) as (origin,db,root), sync_playwright() as pw:
+    adapter = args.adapter.resolve(strict=True) if args.adapter else None
+    with lab(build,compute=True,live_key=key,paused=args.paused,adapter=adapter) as (origin,db,root), sync_playwright() as pw:
         browser = pw.chromium.launch()
         page = browser.new_page(viewport={"width":1370,"height":850})
         page.set_default_timeout(9000)
         try:
-            run(page,origin,db,root,out,args.live,args.paused)
+            run(page,origin,db,root,out,"api" if args.live else adapter,args.paused)
         except Exception:
             page.screenshot(path=out / "failure.png")
             raise

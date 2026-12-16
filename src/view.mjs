@@ -183,6 +183,7 @@ export function markup(webos) {
         <li><b>Export on this device.</b> HTML runs by itself and responds to clicks. MP4 uses the browser’s FFmpeg and plays a silent animation. Export all sizes to get a ZIP.</li>
       </ol>
       <p>The local version runs without internet after setup. WebOS sign-in and My Files need the desktop service. Destination links open only when clicked.</p>
+      ${webos ? '<p><a href="/notices/ffmpeg-core-0.12.10-sources.tar" download>FFmpeg source and licenses (68 MiB)</a></p>' : ''}
     </dialog>
     <dialog data-export aria-label="Export">
       <div class="dialog-bar"><h2>Export</h2>${button('close','close','Close export')}</div>
