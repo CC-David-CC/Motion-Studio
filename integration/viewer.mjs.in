@@ -1,10 +1,10 @@
-// Included by the disposable viewer builder at the point where registerFiles is available.
+// Included by the WebOS viewer builder at the point where registerFiles is available.
 let motionStudio;
 if (flags['--motion-studio'] !== undefined) {
   if (flags['--motion-studio'] !== 'preview') throw Error('Expected account preview.');
   const component = 'apps/motion-studio', engine = 'engines/ffmpeg';
   const repo = path.join(root, component), tool = path.join(root, engine);
-  const git = (cwd,...args) => execFileSync('git', ['--no-optional-locks','-C',cwd,...args]);
+  const git = (cwd,...args) => execFileSync('git', ['--no-optional-locks','-C',cwd,...args], {maxBuffer:32*1024*1024});
   function pinned(key,folder) {
     const pin = componentCommit(root,key,filesPreview ? ':' : 'HEAD');
     if (git(folder,'rev-parse','HEAD').toString().trim() !== pin ||
@@ -17,6 +17,10 @@ if (flags['--motion-studio'] !== undefined) {
     sourceInputs.set(key+'/'+file,hash(data));
     return data;
   };
+  // Record every committed editor build input along with the dependency lock.
+  const entries = git(repo,'ls-tree','-r','--name-only','-z',pin,'--',
+    'src','scripts/build.mjs','package.json','legal/NOTICE.txt','legal/GPL-2.txt').toString().split('\0');
+  for (const file of entries.filter(Boolean)) source(repo,component,pin,file);
   const lock = source(repo,component,pin,'package-lock.json');
   const upstream = JSON.parse(source(tool,engine,toolPin,'package-lock.json')).packages['node_modules/@ffmpeg/core'];
   const local = JSON.parse(lock).packages['node_modules/@ffmpeg/core'];

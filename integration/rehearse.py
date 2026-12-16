@@ -62,7 +62,7 @@ def inspect(folder, host, parent, pins):
         require(sha((host / name).read_bytes()) == inputs[name], f"Changed upstream source {name}")
 
 
-def blend(folder, output, launcher):
+def blend(folder, output, launcher, candidate=False):
     """Preserve the shipped menu overlays and every unrelated catalog entry."""
     site = output / "site"
     entries = inventory((folder / RELEASE).read_bytes())
@@ -94,6 +94,9 @@ def blend(folder, output, launcher):
     require((site / CATALOG).stat().st_size < 3*1024*1024 and len(merged["apps"]) <= 256, "Catalog exceeds loader limit")
     profile = {**previous, "apps": previous["apps"] + [APP, TOOL],
                "accountCanaries": previous["accountCanaries"] + [APP]}
+    if candidate:
+        require("backgroundTools" not in previous, "Review existing WebOS tool registration")
+        profile.update(apps=previous["apps"] + [APP], backgroundTools=[TOOL])
     write(site, PROFILE, profile)
     require(load(site, PROFILE) == profile, "Viewer profile changed")
     current = catalog(load(site, CATALOG))

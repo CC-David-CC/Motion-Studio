@@ -14,7 +14,8 @@ import sys
 
 APP = Path(__file__).resolve().parents[1]
 PARENTS = {
-    "release": "b72817a8bd86ed61a6349afd2a690959bcbe2b21",
+    "release": "4d132562a761d10ccf106565481cb7ec0003f362",
+    "story": "b72817a8bd86ed61a6349afd2a690959bcbe2b21",
     "drawing": "adf56bf75254974644a5b395c6b39b79e71b66cb",
     "routing": "c71eaa981ed593c2a6162b0a94c1ed63dce1e1f4",
     "base": "c96c53fcc598594715e8d210d7c1cc4779b92377",
@@ -44,8 +45,12 @@ def clone(source, destination, pin):
         raise ValueError(f"Incorrect checkout at {destination}")
 
 
-def commit(directory, *files):
+def commit(directory, *files, message=None):
     git(directory, "add", "--", *files)
+    if message:
+        git(directory, "switch", "-q", "-c", "webos/motion-studio")
+        git(directory, "-c", "commit.gpgSign=false", "commit", "-qm", message)
+        return
     git(directory, "-c", "user.name=Local fixture", "-c", "user.email=fixture@example.invalid",
         "-c", "commit.gpgSign=false", "commit", "-qm", "Assemble local Motion Studio preview")
 
@@ -75,7 +80,7 @@ def register_launcher(entry):
          ("const life=[...Object.keys(drakonApps)", "const life=['motion-studio',...Object.keys(drakonApps)"))
 
 
-def desktop(host):
+def desktop(host, candidate):
     folder = host / "platform/desktop"
     register_launcher(folder / "active-system/app.js")
     edit(folder / "active-system/desktop-apps.js",
@@ -84,17 +89,18 @@ def desktop(host):
           "    if(id==='motion-studio'&&kind!=='llm')throw Error('Motion Studio uses text generation only.');"),
          ("accountFileContext:serverFileContext},kind,signal);",
           "accountFileContext:serverFileContext},kind,signal,id==='motion-studio'?':motion-studio':'');"))
-    commit(folder, "active-system/app.js", "active-system/desktop-apps.js")
+    commit(folder, "active-system/app.js", "active-system/desktop-apps.js",
+           message="Launch Motion Studio for admitted accounts with signed text generation" if candidate else None)
     # Preserve the original pending-job keys for GPU Text and Image Studio.
     runtime = host / "platform/runtime"
     client = "active-system/assets/desktop/compute-client.mjs"
     edit(runtime / client,
          ("createComputeClient(storage, kind, signal)", "createComputeClient(storage, kind, signal, scope='')"),
          ("+ owner + ':' + kind;", "+ owner + ':' + kind + scope;"))
-    commit(runtime, client)
+    commit(runtime, client, message="Isolate pending text jobs by application within a signed session" if candidate else None)
 
 
-def integrate(host, pin, rehearsal):
+def integrate(host, pin, rehearsal, candidate):
     lock = host / "component-sources.json"
     data = json.loads(lock.read_text())
     if COMPONENT in data["components"]:
@@ -133,6 +139,18 @@ def integrate(host, pin, rehearsal):
          ("const appSpecificFileOpeners = new Set([", "const appSpecificFileOpeners = new Set(['motion-studio',"),
          (target, target + "\n      if (target==='motion-studio' && !appAvailable(target)) target='text';"))
     files.extend(["assembly/viewer/file-associations.mjs", "assembly/viewer/account-app.mjs"])
+    if candidate:
+        # Tools are fetched by the loader without creating a user-facing launcher.
+        verifier = "scripts/verify_viewer_apps.py"
+        edit(host / verifier, ("    if packages != expected:", """    tools = profile.get('backgroundTools', [])
+    if any(doc.get('backgroundTools', []) != tools for doc in (build, release)):
+        raise ValueError('Inconsistent background tools')
+    if tools:
+        if tools != ['ffmpeg'] or 'motion-studio' not in ids or 'ffmpeg' in ids:
+            raise ValueError('Unexpected background tools')
+        expected.update(tools)
+    if packages != expected:"""))
+        files.append(verifier)
     snippet = (APP / "integration/viewer.mjs.in").read_text()
     edit(host / "scripts/build_viewer.mjs",
          ("const knownFlags = [", "const knownFlags = ['--motion-studio',"),
@@ -140,7 +158,15 @@ def integrate(host, pin, rehearsal):
          ("apps:apps.map(a=>a.id),guest:terminalEnabled",
           "apps:apps.map(a=>a.id),accountCanaries:motionStudio?['motion-studio']:[],guest:terminalEnabled"),
          ("...additionalReceipts,", "...additionalReceipts,...(motionStudio?{motionStudio}:{}),"))
-    commit(host, *files)
+    if candidate:
+        edit(host / "scripts/build_viewer.mjs",
+             ("let motionStudio;", """const launcherIds=()=>apps.map(a=>a.id).filter(id=>!motionStudio || id!=='ffmpeg');
+const background=()=>motionStudio?{backgroundTools:['ffmpeg']}:{};
+let motionStudio;"""),
+             ("apps:apps.map(a=>a.id),accountCanaries:motionStudio?['motion-studio']:[],guest:terminalEnabled",
+              "apps:launcherIds(),...background(),...(motionStudio?{accountCanaries:['motion-studio']}:{}),guest:terminalEnabled"),
+             ("apps:apps.map(a=>a.id),qualification:", "apps:launcherIds(),...background(),qualification:"))
+    commit(host, *files, message="Register Motion Studio, My Files routing and the shared FFmpeg tool" if candidate else None)
 
 
 def components(host):
@@ -153,7 +179,9 @@ def components(host):
     return sorted(paths)
 
 
-def assemble(webos, output, profile, offline, snapshot=None):
+def assemble(webos, output, profile, offline, snapshot=None, candidate=False):
+    if candidate and (profile != "release" or not snapshot):
+        raise ValueError("A release candidate requires the current profile and a verified snapshot")
     pin = git(APP, "rev-parse", "HEAD")
     if not re.fullmatch("[a-f0-9]{64}", pin):
         raise ValueError("Use a SHA-256 Motion Studio clone for the WebOS component lock.")
@@ -175,8 +203,8 @@ def assemble(webos, output, profile, offline, snapshot=None):
         sp.run(["node", "scripts/build_viewer.mjs", "--profile", "files-preview",
                 "--output", output / "baseline"], cwd=host, check=True)
     clone(APP, host / COMPONENT, pin)
-    desktop(host)
-    integrate(host, pin, bool(snapshot))
+    desktop(host, candidate)
+    integrate(host, pin, bool(snapshot), candidate)
     install(host / COMPONENT)
     sp.run(["node", "scripts/build_viewer.mjs", "--profile", "files-preview",
             "--motion-studio", "preview", "--output", output / "site"], cwd=host, check=True)
@@ -186,7 +214,7 @@ def assemble(webos, output, profile, offline, snapshot=None):
         "desktop": pins["platform/desktop"]["commit"], "app": pin, "engine": pins["engines/ffmpeg"]["commit"]},
         indent=2) + "\n")
     if snapshot:
-        rehearse.blend(snapshot, output, register_launcher)
+        rehearse.blend(snapshot, output, register_launcher, candidate)
     print("Built local preview from", pin)
 
 
@@ -199,7 +227,8 @@ if __name__ == "__main__":
     parser.add_argument("--profile", choices=PARENTS, default="release")
     parser.add_argument("--offline", action="store_true", help="Use only the local npm cache")
     parser.add_argument("--snapshot", type=Path, help="Also rehearse the full catalog using a local public snapshot")
+    parser.add_argument("--candidate", action="store_true", help="Commit local WebOS integration branches for packaging")
     args = parser.parse_args()
-    if args.snapshot and args.profile not in ("release", "drawing", "routing"):
+    if args.snapshot and args.profile not in ("release", "story", "drawing", "routing"):
         parser.error("A public snapshot requires the matching release overlay")
-    assemble(args.webos.resolve(strict=True), args.output.absolute(), args.profile, args.offline, args.snapshot)
+    assemble(args.webos.resolve(strict=True), args.output.absolute(), args.profile, args.offline, args.snapshot, args.candidate)
