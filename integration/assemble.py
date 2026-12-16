@@ -48,7 +48,13 @@ def clone(source, destination, pin):
 def commit(directory, *files, message=None):
     git(directory, "add", "--", *files)
     if message:
-        git(directory, "switch", "-q", "-c", "webos/motion-studio")
+        branch = "webos/motion-studio"
+        if git(directory, "branch", "--list", branch):
+            if git(directory, "rev-parse", branch) != git(directory, "rev-parse", "HEAD"):
+                raise ValueError("The cached branch points to a different base")
+            git(directory, "switch", "-q", branch)
+        else:
+            git(directory, "switch", "-q", "-c", branch)
         git(directory, "-c", "commit.gpgSign=false", "commit", "-qm", message)
         return
     git(directory, "-c", "user.name=Local fixture", "-c", "user.email=fixture@example.invalid",
