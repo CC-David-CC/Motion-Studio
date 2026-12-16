@@ -151,12 +151,47 @@ def integrate(host, pin, rehearsal, candidate):
         edit(host / verifier, ("    if packages != expected:", """    tools = profile.get('backgroundTools', [])
     if any(doc.get('backgroundTools', []) != tools for doc in (build, release)):
         raise ValueError('Inconsistent background tools')
-    if tools:
-        if tools != ['ffmpeg'] or 'motion-studio' not in ids or 'ffmpeg' in ids:
-            raise ValueError('Unexpected background tools')
-        expected.update(tools)
+    if tools != (['ffmpeg'] if 'motion-studio' in ids else []) or 'ffmpeg' in ids:
+        raise ValueError('Unexpected background tools')
+    expected.update(tools)
     if packages != expected:"""))
-        files.append(verifier)
+        packager = "scripts/package_viewer.py"
+        edit(host / packager, ("    receipt.update(release_provenance", """    if 'motionStudio' in build:
+        receipt['motionStudio'] = build['motionStudio']
+        receipt['backgroundTools'] = build['backgroundTools']
+    receipt.update(release_provenance"""))
+        # The upstream package test predates the profile and catalog checks.
+        # Supply the same required inputs as the real builder without bypassing the checks.
+        fixture = "tests/test_component_sources.py"
+        edit(host / fixture, ("        archive = self.work / 'release.tar.gz'", """        (site / 'viewer-profile.json').write_text(json.dumps({'apps': build['apps']}))
+        registry = site / 'assets/desktop/apps.json'
+        registry.parent.mkdir(parents=True)
+        registry.write_text(json.dumps({'apps': [{'id': key} for key in build['apps']]}))
+        archive = self.work / 'release.tar.gz'"""))
+        check = "tests/test_viewer_apps.py"
+        edit(host / check, ("    def test_stale_catalog(self):", """    def test_motion_tool_is_a_package_without_a_menu_entry(self):
+        apps = {'apps': ['motion-studio'], 'backgroundTools': ['ffmpeg']}
+        catalog = {'apps': [{'id': 'motion-studio'}, {'id': 'ffmpeg'}]}
+        self.assertEqual(check_apps(apps, apps, apps, catalog), {'launchers': 1, 'bundles': 2})
+        with self.assertRaises(ValueError):
+            check_apps(apps, apps, apps, {'apps': catalog['apps'][:1]})
+        with self.assertRaises(ValueError):
+            check_apps(apps, apps, {'apps': apps['apps']}, catalog)
+        for invalid in ([], ['ffmpeg', 'other'], ['other']):
+            changed = dict(apps, backgroundTools=invalid)
+            with self.assertRaises(ValueError):
+                check_apps(changed, changed, changed, catalog)
+
+    def test_stale_catalog(self):"""))
+        routes = "tests/office-file-associations.test.mjs"
+        edit(host / routes, ("test('Files routes supported account formats", """test('Motion Studio keeps the normal JSON and text routes',()=>{
+  assert.equal(accountFileApp('Documents/Ad.MOTION.JSON','files'),'motion-studio');
+  assert.deepEqual(accountFileOpenChoices('Documents/Ad.motion.json').map(a=>a.id),['motion-studio','text']);
+  assert.equal(accountFileApp('Documents/Ad.json','files'),'text');
+  assert.equal(accountFileApp('Documents/Ad.motion.json.txt','files'),'text');
+});
+test('Files routes supported account formats"""))
+        files.extend([verifier, packager, fixture, check, routes])
     snippet = (APP / "integration/viewer.mjs.in").read_text()
     edit(host / "scripts/build_viewer.mjs",
          ("const knownFlags = [", "const knownFlags = ['--motion-studio',"),

@@ -25,7 +25,16 @@ def verify(build):
     assert lock["objectFormat"] == "sha256" and lock["commit"] == source["app"]
     assert receipt["motionStudio"]["sourceCommit"] == source["app"]
     assert receipt["motionStudio"]["toolCommit"] == source["engine"]
-    assert receipt["developmentOnly"] and receipt["profile"] == "files-preview"
+    if (build / "tested-package.json").exists():
+        package = json.loads((build / "tested-package.json").read_bytes())
+        manifest = (build / "site/viewer-release.json").read_bytes()
+        assert hashlib.sha256(manifest).hexdigest() == package["release"]
+        assert hashlib.sha256((build / "backend/app_previews.py").read_bytes()).hexdigest() == package["gateway"]["current"]
+        assert "developmentOnly" not in receipt and receipt["backgroundTools"] == ["ffmpeg"]
+        assert receipt["appOverlays"][-1]["parentCommit"] == package["parent"]
+        assert receipt["apps"].count(APP) == 1 and "ffmpeg" not in receipt["apps"]
+    else:
+        assert receipt["developmentOnly"] and receipt["profile"] == "files-preview"
     selected = {}
     for name, files in [
         (APP, {"index.mjs", "OFL.txt", "fflate-LICENSE.txt"}),
@@ -237,10 +246,18 @@ def exercise(browser, origin, db, paths, out):
     try:
         password = secrets.token_urlsafe(18)
         assert page.request.get(origin + "/" + paths[APP]).status == 403
+        page.goto(origin)
+        button(page, "Applications").click()
+        page.get_by_role("menuitem", name="Animation & Video", exact=True).hover()
+        expect(page.get_by_role("menuitem", name="Motion Studio", exact=True)).to_have_count(0)
+        expect(page.get_by_role("menuitem", name="FFmpeg", exact=True)).to_have_count(0)
+        page.keyboard.press("Escape")
         login(page, origin, "alex", password)
         button(page, "Applications").click()
+        page.get_by_role("menuitem", name="Animation & Video", exact=True).hover()
         expect(page.get_by_role("menuitem", name="Motion Studio", exact=True)).to_have_count(0)
         page.keyboard.press("Escape")
+        print("PASS  Guest and unenrolled menus exclude Motion Studio", flush=True)
         admit(page, db, "alex")
         app = launch(page)
         app.screenshot(path=out / "desktop.png")
